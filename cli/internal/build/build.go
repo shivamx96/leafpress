@@ -714,6 +714,7 @@ const (
 	ChangeModify ChangeType = iota
 	ChangeCreate
 	ChangeDelete
+	ChangeRename
 )
 
 // IncrementalStats contains incremental build statistics
@@ -728,8 +729,9 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 	stats := &IncrementalStats{}
 	var t0 time.Time
 
-	// If no cached state, do full rebuild
-	if b.pages == nil {
+	// A rename event only gives us the old path. Rescan both sides together
+	// so a moved note can retain its slug without colliding with its old entry.
+	if b.pages == nil || changeType == ChangeRename {
 		if _, err := b.Build(); err != nil {
 			return nil, err
 		}
