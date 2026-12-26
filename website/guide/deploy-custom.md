@@ -31,7 +31,7 @@ configuration.
 ### Dockerfile
 
 ```dockerfile
-FROM golang:1.27.4-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 RUN go install github.com/shivamx96/leafpress/cli/cmd/leafpress@latest
 WORKDIR /site
 COPY . .

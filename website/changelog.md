@@ -4,6 +4,10 @@ date: 2026-01-06
 toc: false
 ---
 
+## Unreleased
+
+- CI and release builds now use Go 1.27.5 to address [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038). The website and benchmark builds use the same patch. The minimum Go version for source installs and Core consumers remains 1.26.
+
 ## v1.1.4
 *November 26, 2026*
 
