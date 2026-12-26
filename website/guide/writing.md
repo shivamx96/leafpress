@@ -100,6 +100,11 @@ All fields are optional:
 
 All CommonMark syntax works: headings, bold, italic, lists, links, images, code blocks.
 
+Level-two and level-three headings in notes have links even when
+`toc: false` hides the table of contents. The links retain Unicode letters
+and numbers. Repeated headings get unique suffixes. A heading made entirely
+of punctuation or emoji uses `heading` as its starting ID.
+
 ### Blockquote citations
 
 End a quotation with a separate paragraph starting with an em dash to

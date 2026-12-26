@@ -13,19 +13,19 @@ import (
 	"strconv"
 	"strings"
 	"text/template" // text/template used instead of html/template for performance — safe because leafpress is a trusted-content SSG (single author, no user-submitted input)
+	"unicode"
 
 	"github.com/shivamx96/leafpress/core/assets"
 	"github.com/shivamx96/leafpress/core/config"
 	"github.com/shivamx96/leafpress/core/content"
+	"golang.org/x/text/unicode/norm"
 )
 
-// Pre-compiled regexes for ExtractTOC and generateHeadingID (compiled once at startup)
+// Heading links and the table of contents share the same fragments.
 var (
-	headingRegex    = regexp.MustCompile(`<h([2-3])([^>]*)>(.*?)</h[2-3]>`)
-	htmlTagRegex    = regexp.MustCompile(`<[^>]*>`)
-	idAttrRegex     = regexp.MustCompile(`id\s*=`)
-	nonASCIIRegex   = regexp.MustCompile(`[^\x00-\x7F]+`)
-	nonAlphaNumeric = regexp.MustCompile(`[^a-z0-9]+`)
+	headingRegex = regexp.MustCompile(`(?s)<h([23])\b([^>]*)>(.*?)</h[23]>`)
+	htmlTagRegex = regexp.MustCompile(`<[^>]*>`)
+	idAttrRegex  = regexp.MustCompile(`(?i)\s+id\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
 )
 
 // Cached templates singleton (parsed once at first use)
@@ -490,8 +490,21 @@ func UnhostedFamilies(theme config.Theme) []string {
 
 // ExtractTOC extracts headings from HTML content and adds IDs to them
 func ExtractTOC(htmlContent string) (string, []TOCItem) {
+	if !strings.Contains(htmlContent, "<h2") && !strings.Contains(htmlContent, "<h3") {
+		return htmlContent, nil
+	}
 	var toc []TOCItem
-	idCounter := make(map[string]int)
+	// Preserve IDs outside the headings we rewrite (including h1 and h4–h6).
+	// Each entry also tracks the next suffix to try for that base.
+	nextSuffix := make(map[string]int)
+	for _, tag := range htmlTagRegex.FindAllString(htmlContent, -1) {
+		if strings.HasPrefix(tag, "<h2 ") || strings.HasPrefix(tag, "<h3 ") {
+			continue
+		}
+		if id := idAttrRegex.FindStringSubmatch(tag); id != nil {
+			nextSuffix[strings.Trim(id[1], `"'`)] = 1
+		}
+	}
 
 	modifiedHTML := headingRegex.ReplaceAllStringFunc(htmlContent, func(match string) string {
 		// Extract level, attributes, and text
@@ -509,16 +522,14 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 		// Unescape HTML entities (e.g., &amp; -> &, &#39; -> ')
 		plainText = html.UnescapeString(plainText)
 
-		// Generate ID from text
-		id := generateHeadingID(plainText)
-
-		// Handle duplicate IDs
-		if count, exists := idCounter[id]; exists {
-			idCounter[id] = count + 1
-			id = id + "-" + strconv.Itoa(count)
-		} else {
-			idCounter[id] = 1
+		// A generated suffix can itself occur as a heading ("Setup-1").
+		base := generateHeadingID(plainText)
+		id := base
+		for nextSuffix[id] != 0 {
+			id = base + "-" + strconv.Itoa(nextSuffix[base])
+			nextSuffix[base]++
 		}
+		nextSuffix[id] = 1
 
 		// Add to TOC
 		levelInt := 2
@@ -535,12 +546,7 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 			Level: levelInt,
 		})
 
-		// If heading already has an id from goldmark, replace it with ours for consistency
-		if attrs != "" && idAttrRegex.MatchString(attrs) {
-			// Replace existing id with our generated one
-			existingIDRegex := regexp.MustCompile(`\s*id="[^"]*"`)
-			attrs = existingIDRegex.ReplaceAllString(attrs, "")
-		}
+		attrs = idAttrRegex.ReplaceAllString(attrs, "")
 		anchor := `<a class="lp-heading-anchor" href="#` + id + `" aria-hidden="true">#</a>`
 		if attrs != "" {
 			return "<h" + level + attrs + " id=\"" + id + "\">" + text + " " + anchor + "</h" + level + ">"
@@ -553,22 +559,26 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 
 // generateHeadingID creates a URL-safe ID from heading text
 func generateHeadingID(text string) string {
-	// Remove emojis and other non-ASCII characters first
-	id := nonASCIIRegex.ReplaceAllString(text, "")
-
-	// Trim spaces that may be left after emoji removal
-	id = strings.TrimSpace(id)
-
-	// Convert to lowercase
-	id = strings.ToLower(id)
-
-	// Replace spaces and special characters with hyphens
-	id = nonAlphaNumeric.ReplaceAllString(id, "-")
-
-	// Remove leading/trailing hyphens
-	id = strings.Trim(id, "-")
-
-	return id
+	var id strings.Builder
+	separator := false
+	for _, r := range norm.NFC.String(text) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsNumber(r):
+			if separator && id.Len() > 0 {
+				id.WriteByte('-')
+			}
+			id.WriteRune(unicode.ToLower(r))
+			separator = false
+		case unicode.IsMark(r) && id.Len() > 0 && !separator:
+			id.WriteRune(r)
+		default:
+			separator = true
+		}
+	}
+	if id.Len() == 0 {
+		return "heading"
+	}
+	return id.String()
 }
 
 // Template strings

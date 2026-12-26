@@ -348,14 +348,13 @@ func Render(in *Input) (*Output, error) {
 				return nil, fmt.Errorf("failed to render section %q: %w", p.Slug, err)
 			}
 		} else {
-			var toc []templates.TOCItem
-			htmlContent := p.HTMLContent
+			htmlContent, toc := templates.ExtractTOC(p.HTMLContent)
 			showTOC := site.TOC
 			if p.TOC != nil {
 				showTOC = *p.TOC
 			}
-			if showTOC {
-				htmlContent, toc = templates.ExtractTOC(p.HTMLContent)
+			if !showTOC {
+				toc = nil
 			}
 			if err := tmpl.RenderPage(&buf, templates.PageData{
 				Site:        site,
