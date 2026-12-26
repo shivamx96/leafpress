@@ -18,7 +18,8 @@ func ValidateEverythingRoutes(pages []*content.Page, nav config.Navigation) erro
 		return nil
 	}
 	for _, page := range pages {
-		if page.Slug == "everything" || strings.HasPrefix(page.Slug, "everything/") {
+		first, _, _ := strings.Cut(page.Slug, "/")
+		if strings.EqualFold(first, "everything") {
 			return fmt.Errorf("navigation.everything reserves /everything/; move content %q or disable it", page.Slug)
 		}
 	}

@@ -21,12 +21,17 @@ func TestEverythingSelection(t *testing.T) {
 	if pages[0].Slug != "notes" {
 		t.Fatal("mutated input order")
 	}
-	for _, slug := range []string{"everything", "everything/child"} {
+	for _, slug := range []string{"everything", "everything/child", "Everything", "EVERYTHING/child"} {
 		if ValidateEverythingRoutes([]*content.Page{{Slug: slug}}, nav) == nil {
 			t.Fatalf("accepted collision %s", slug)
 		}
 		if ValidateEverythingRoutes([]*content.Page{{Slug: slug}}, config.Navigation{}) != nil {
 			t.Fatal("reserved disabled route")
+		}
+	}
+	for _, slug := range []string{"everything-else", "notes/Everything"} {
+		if err := ValidateEverythingRoutes([]*content.Page{{Slug: slug}}, nav); err != nil {
+			t.Errorf("unrelated route %q rejected: %v", slug, err)
 		}
 	}
 }

@@ -57,7 +57,7 @@ func TestEverythingBuildAndIncremental(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("Everything", "Updated")
-	collision := filepath.Join(dir, "everything.md")
+	collision := filepath.Join(dir, "Everything.md")
 	if err := os.WriteFile(collision, []byte("# Collision\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
