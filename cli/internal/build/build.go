@@ -1309,15 +1309,14 @@ func (b *Builder) renderPage(page *content.Page, siteData templates.SiteData) er
 	}
 	defer f.Close()
 
-	// Extract TOC if enabled (check page override first, then site default)
-	var toc []templates.TOCItem
-	htmlContent := page.HTMLContent
+	// Heading fragments must stay stable when the TOC is hidden.
+	htmlContent, toc := templates.ExtractTOC(page.HTMLContent)
 	showTOC := siteData.TOC
 	if page.TOC != nil {
 		showTOC = *page.TOC
 	}
-	if showTOC {
-		htmlContent, toc = templates.ExtractTOC(page.HTMLContent)
+	if !showTOC {
+		toc = nil
 	}
 
 	// Render template
