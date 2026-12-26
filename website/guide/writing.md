@@ -100,6 +100,18 @@ All fields are optional:
 
 All CommonMark syntax works: headings, bold, italic, lists, links, images, code blocks.
 
+### Blockquote citations
+
+End a quotation with a separate paragraph starting with an em dash to
+credit the author. A single `- Author` item after the quote text also works.
+Quoted lists with multiple items, nested lists and task lists stay as lists.
+
+```markdown
+> A garden is never finished.
+>
+> — A patient gardener
+```
+
 ### Raw HTML
 
 The CLI renders raw HTML in your Markdown as written, so only build content
