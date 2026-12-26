@@ -160,8 +160,8 @@ func (r *Renderer) Render(content string) (string, []string) {
 	}
 
 	// Pre-markdown processing (all on protected content)
-	processed := r.processObsidianImagesProtected(protected, trusted)
 	restoreCode := strings.NewReplacer(codePairs...)
+	processed := r.processObsidianImagesProtected(protected, trusted, restoreCode)
 	processed = r.processCalloutsProtected(processed, trusted, restoreCode)
 
 	processed = restoreCode.Replace(processed)
@@ -409,7 +409,7 @@ func resolveMediaSrc(filename, basePath string) string {
 // processObsidianImagesProtected converts Obsidian image/video/audio embeds (assumes code blocks already protected).
 // When trusted is non-nil (escape mode), the generated embed HTML is emitted
 // as trusted placeholder tokens with author-controlled values escaped.
-func (r *Renderer) processObsidianImagesProtected(content string, trusted *trustedChunks) string {
+func (r *Renderer) processObsidianImagesProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
 	return obsidianImageRegex.ReplaceAllStringFunc(content, func(match string) string {
 		submatches := obsidianImageRegex.FindStringSubmatch(match)
 		if len(submatches) < 2 {
@@ -440,8 +440,10 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 			if trusted == nil {
 				return fmt.Sprintf(format, append([]interface{}{src, alt}, args...)...)
 			}
-			src = stdhtml.EscapeString(src)
-			alt = stdhtml.EscapeString(alt)
+			// Stored embeds, including those nested in callout titles, will
+			// not be visited by the later Markdown code restoration pass.
+			src = stdhtml.EscapeString(restoreCode.Replace(src))
+			alt = stdhtml.EscapeString(restoreCode.Replace(alt))
 			return trusted.wrap(fmt.Sprintf(format, append([]interface{}{src, alt}, args...)...))
 		}
 

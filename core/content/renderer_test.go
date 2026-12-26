@@ -591,6 +591,17 @@ func TestRender_UnknownCalloutTypeTitle(t *testing.T) {
 	}
 }
 
+func TestHostedMediaRestoresCodeBeforeEscaping(t *testing.T) {
+	r := escapingRenderer(nil, false, "")
+	for _, prefix := range []string{"", "> [!note] See "} {
+		md := prefix + "![[clip.mp4|`<alt>&`]]"
+		got, _ := r.Render(md)
+		if !strings.Contains(got, ">`&lt;alt&gt;&amp;`</video>") {
+			t.Errorf("lost code in video fallback text: %s", got)
+		}
+	}
+}
+
 func TestCalloutTitleRestoresMedia(t *testing.T) {
 	r := escapingRenderer(nil, false, "")
 	const md = "> [!note] See ![[clip.mp4]] ![[song.mp3]] ![[pic.png|120]] & more\n> Text"
