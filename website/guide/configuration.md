@@ -232,8 +232,9 @@ an empty list and accepts site-relative page or section paths, matching exact
 paths and their descendants. Exclusions only remove entries from this index;
 they do not make content private or remove it from search, feeds, or navigation.
 Use exclusions for utility pages such as About; Leafpress does not infer them
-from titles. `/everything/` and its subtree are reserved while enabled, and
-conflicting content causes an error. Existing home pages remain unchanged.
+from titles. While enabled, `/everything/` and its subtree are reserved
+regardless of case. A conflicting name such as `Everything.md` causes a build
+error. Existing home pages remain unchanged.
 
 The picker uses a native disclosure with ordinary links, including without
 JavaScript. Escape closes it and restores focus; clicking or tabbing outside
