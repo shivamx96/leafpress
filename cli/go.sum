@@ -31,6 +31,8 @@ github.com/shivamx96/leafpress/core v1.1.5-0.20261226151531-77b1e879bae2 h1:aS04
 github.com/shivamx96/leafpress/core v1.1.5-0.20261226151531-77b1e879bae2/go.mod h1:A7Zf97+NYUI+1WPh/QOVsrZKBj4F3hjpRcylYHJjLeM=
 github.com/shivamx96/leafpress/core v1.1.5-0.20261226151637-7a2c1d1c0888 h1:7NjyB4joGB0h7cJvVIDyFRHgVgIYkLn0+xGMhDjbHkE=
 github.com/shivamx96/leafpress/core v1.1.5-0.20261226151637-7a2c1d1c0888/go.mod h1:A7Zf97+NYUI+1WPh/QOVsrZKBj4F3hjpRcylYHJjLeM=
+github.com/shivamx96/leafpress/core v1.1.5-0.20261226151853-0550d1374d2e h1:4eJ77xpAbfDU0i78CyRHJCMVizz1doJCyQ/9OeRbYp0=
+github.com/shivamx96/leafpress/core v1.1.5-0.20261226151853-0550d1374d2e/go.mod h1:A7Zf97+NYUI+1WPh/QOVsrZKBj4F3hjpRcylYHJjLeM=
 github.com/spf13/cobra v1.10.2 h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=
 github.com/spf13/cobra v1.10.2/go.mod h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4=
 github.com/spf13/pflag v1.0.9 h1:9exaQaMOCwffKiiiYk6/BndUBv+iRViNW+4lEMi0PvY=
