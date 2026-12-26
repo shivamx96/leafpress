@@ -31,6 +31,25 @@ func readClientScript(t *testing.T, siteDir string) (string, string) {
 	return rel, string(data)
 }
 
+func TestNoFeedDiscoveryWithoutOrigin(t *testing.T) {
+	dir := newTestProject(t)
+	if err := os.Mkdir(filepath.Join(dir, "posts"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "posts/hello.md"), []byte("---\ntags: [meta]\n---\nHello"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"note/index.html", "posts/index.html", "posts/hello/index.html", "tags/meta/index.html", "404.html"} {
+		assertFileNotContains(t, filepath.Join(dir, "_site", path), "feed.xml", `class="lp-rss-link"`)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "_site/feed.xml")); !os.IsNotExist(err) {
+		t.Errorf("expected no feed without a base URL, got %v", err)
+	}
+}
+
 func TestBuildSharesOneContentAddressedClientScript(t *testing.T) {
 	dir := newTestProject(t)
 	if err := os.WriteFile(filepath.Join(dir, "other.md"), []byte("# Other\n\nhello\n"), 0644); err != nil {

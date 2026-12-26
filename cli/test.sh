@@ -3385,11 +3385,29 @@ test_case "RSS autodiscovery link in HTML head"
 TESTDIR=$(mktemp -d)
 cd "$TESTDIR"
 "$LEAFPRESS" init > /dev/null 2>&1
+cat > leafpress.json << 'EOF'
+{ "site": { "baseURL": "https://example.com/garden" } }
+EOF
 "$LEAFPRESS" build > /dev/null 2>&1
-if grep -q 'rel="alternate" type="application/rss+xml"' _site/index.html; then
+if [ -f _site/feed.xml ] && grep -q 'rel="alternate" type="application/rss+xml".*href="/garden/feed\.xml"' _site/index.html; then
     pass
 else
-    fail "RSS autodiscovery link missing"
+    fail "RSS autodiscovery link does not point to the generated feed"
+fi
+cd "$ORIGDIR"
+rm -rf "$TESTDIR"
+
+# Test 133b: The default garden has RSS enabled but no absolute base URL
+test_case "A new garden without a baseURL omits the feed and RSS links"
+TESTDIR=$(mktemp -d)
+cd "$TESTDIR"
+"$LEAFPRESS" init > /dev/null 2>&1
+"$LEAFPRESS" build > /dev/null 2>&1
+if [ -f _site/index.html ] && [ ! -f _site/feed.xml ] && \
+   ! grep -Eq 'application/rss\+xml|lp-rss-link|feed\.xml' _site/index.html; then
+    pass
+else
+    fail "A garden without a baseURL should not generate or advertise RSS"
 fi
 cd "$ORIGDIR"
 rm -rf "$TESTDIR"
@@ -3852,8 +3870,9 @@ test_case "RSS feed is not generated when disabled"
 TESTDIR=$(mktemp -d)
 cd "$TESTDIR"
 "$LEAFPRESS" init > /dev/null 2>&1
-# Disable RSS in config
-cat leafpress.json | sed 's/"rss": true/"rss": false/' > tmp.json && mv tmp.json leafpress.json
+cat > leafpress.json << 'EOF'
+{ "site": { "baseURL": "https://example.com" }, "features": { "rss": false } }
+EOF
 "$LEAFPRESS" build > /dev/null 2>&1
 if [ ! -f "_site/feed.xml" ]; then
     pass
@@ -3868,26 +3887,31 @@ test_case "RSS icon appears in nav when enabled"
 TESTDIR=$(mktemp -d)
 cd "$TESTDIR"
 "$LEAFPRESS" init > /dev/null 2>&1
+cat > leafpress.json << 'EOF'
+{ "site": { "baseURL": "https://example.com/garden" } }
+EOF
 "$LEAFPRESS" build > /dev/null 2>&1
-if grep -q 'lp-rss-link' _site/index.html; then
+if [ -f _site/feed.xml ] && grep -Fq 'href="/garden/feed.xml" class="lp-rss-link"' _site/index.html; then
     pass
 else
-    fail "RSS icon not found in nav"
+    fail "RSS icon does not point to the generated feed"
 fi
 cd "$ORIGDIR"
 rm -rf "$TESTDIR"
 
-# Test 160: RSS nav icon hidden when disabled
-test_case "RSS icon hidden in nav when disabled"
+# Test 160: RSS links hidden when disabled
+test_case "RSS icon and autodiscovery link hidden when disabled"
 TESTDIR=$(mktemp -d)
 cd "$TESTDIR"
 "$LEAFPRESS" init > /dev/null 2>&1
-cat leafpress.json | sed 's/"rss": true/"rss": false/' > tmp.json && mv tmp.json leafpress.json
+cat > leafpress.json << 'EOF'
+{ "site": { "baseURL": "https://example.com" }, "features": { "rss": false } }
+EOF
 "$LEAFPRESS" build > /dev/null 2>&1
-if ! grep -q 'lp-rss-link' _site/index.html; then
+if [ -f _site/index.html ] && ! grep -Eq 'application/rss\+xml|lp-rss-link|feed\.xml' _site/index.html; then
     pass
 else
-    fail "RSS icon should not appear when rss is false"
+    fail "RSS links should not appear when rss is false"
 fi
 cd "$ORIGDIR"
 rm -rf "$TESTDIR"

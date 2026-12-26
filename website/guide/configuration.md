@@ -307,15 +307,16 @@ feeds use the lowercase tag name that the tag page already uses.
 The nav icon and the `<link rel="alternate">` in every page's `<head>` point
 at the global feed. Section homes and tag pages additionally advertise their
 own feed, so a reader app pointed at `https://example.com/posts/` discovers
-`https://example.com/posts/feed.xml` on its own.
+`https://example.com/posts/feed.xml` on its own. The generated Everything
+listing advertises only the global feed.
 
 ## A note on `baseURL`, sitemap & RSS
 
 `sitemap.xml`, the RSS feeds (`feed.xml` and the per-section and per-tag
 feeds), and the `Sitemap:` line in `robots.txt` all need an absolute origin.
-If `site.baseURL` is empty, leafpress **skips** those artifacts (and prints a
-warning) rather than emitting invalid relative URLs. Set `site.baseURL` to
-your production URL to enable them.
+If `site.baseURL` is empty, leafpress skips those artifacts and hides the
+RSS icon and feed discovery links. The embedded renderer also returns a
+warning. Set `site.baseURL` to your production URL to enable them.
 
 ## Custom Head Content
 

@@ -267,7 +267,7 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 		TOC:         b.cfg.Features.TOC,
 		Graph:       b.cfg.Features.Graph,
 		Search:      b.cfg.Features.Search,
-		RSS:         b.cfg.Features.RSS,
+		RSS:         b.cfg.Features.RSS && sitegen.HasOrigin(b.cfg.Site.BaseURL),
 		Sharing:     b.cfg.Features.Sharing,
 		HeadExtra:   b.cfg.Site.HeadExtra,
 	})
@@ -426,7 +426,7 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 
 	// Generate RSS feed (requires an absolute origin for item links).
 	t0 = time.Now()
-	if b.cfg.Features.RSS && sitegen.HasOrigin(b.cfg.Site.BaseURL) {
+	if siteData.RSS {
 		if err := b.generateRSS(pages, siteData); err != nil {
 			return nil, fmt.Errorf("failed to generate RSS feed: %w", err)
 		}
@@ -1723,7 +1723,7 @@ func (b *Builder) refreshIncrementalContentArtifacts() error {
 		if err := b.generateSitemap(b.pages); err != nil {
 			return err
 		}
-		if b.cfg.Features.RSS {
+		if b.siteData.RSS {
 			if err := b.generateRSS(b.pages, b.siteData); err != nil {
 				return err
 			}
