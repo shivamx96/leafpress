@@ -3,7 +3,8 @@ title: "Writing Content"
 date: 2025-12-21
 ---
 
-Create pages using Markdown files with YAML frontmatter.
+Create pages using Markdown files with YAML frontmatter. Save files as UTF-8.
+An optional byte-order mark before the opening `---` is ignored.
 
 ## Creating Pages
 

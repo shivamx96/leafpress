@@ -37,6 +37,8 @@ type Frontmatter struct {
 
 // ParseFrontmatter extracts frontmatter and content from markdown
 func ParseFrontmatter(content string) (*Frontmatter, string, error) {
+	// A UTF-8 byte-order mark precedes the delimiter, including on drafts.
+	content = strings.TrimPrefix(content, "\uFEFF")
 	scanner := bufio.NewScanner(strings.NewReader(content))
 	// Scanner's default 64 KiB token limit otherwise truncates a long Markdown
 	// line without the body collection loop noticing. The complete input is
