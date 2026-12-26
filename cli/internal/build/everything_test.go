@@ -24,6 +24,8 @@ func TestEverythingBuildAndIncremental(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := filepath.Join(dir, "_site/everything/index.html")
+	assertFileContains(t, output, `href="/garden/feed.xml"`)
+	assertFileNotContains(t, output, "/everything/feed.xml")
 	check := func(want string, absent ...string) {
 		t.Helper()
 		data, err := os.ReadFile(output)
