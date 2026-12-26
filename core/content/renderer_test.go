@@ -591,6 +591,30 @@ func TestRender_UnknownCalloutTypeTitle(t *testing.T) {
 	}
 }
 
+func TestCalloutTitleRestoresMedia(t *testing.T) {
+	r := escapingRenderer(nil, false, "")
+	const md = "> [!note] See ![[clip.mp4]] ![[song.mp3]] ![[pic.png|120]] & more\n> Text"
+	got, _ := r.Render(md)
+	for _, part := range []string{`src="/static/video/clip.mp4"`, `src="/static/audio/song.mp3"`, `width="120"`, "&amp; more</div>"} {
+		if !strings.Contains(got, part) {
+			t.Errorf("missing %s in %s", part, got)
+		}
+	}
+	if again, _ := r.Render(md); again != got {
+		t.Error("media in callout title left a random placeholder")
+	}
+}
+
+func TestInlineCodeCannotSwallowFenceToken(t *testing.T) {
+	const md = "before `\n\n```\ninside fence\n```\n\nafter `"
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		got, _ := r.Render(md)
+		if !strings.Contains(got, "inside fence") || !strings.Contains(got, "<pre") {
+			t.Errorf("lost fenced code between unmatched backticks: %s", got)
+		}
+	}
+}
+
 func TestRenderCalloutTitleRestoresProtectedCode(t *testing.T) {
 	const input = "> [!note] Use `go` and `go`\n> Body with `code`\n\n> [!tip] Try `![[file.png]]`\n> More"
 	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {

@@ -142,6 +142,11 @@ func (r *Renderer) Render(content string) (string, []string) {
 	// Now extract inline code from content with fenced blocks already removed
 	inlineBlocks := inlineCodeRegex.FindAllString(protected, -1)
 	for _, block := range inlineBlocks {
+		// Unmatched backticks on opposite sides of a fence cannot form
+		// an inline span. Keep the fence token visible to the replacer.
+		if strings.Contains(block, codeTokenSource.prefix) {
+			continue
+		}
 		token := codeTokenSource.wrap(block)
 		codePairs = append(codePairs, token, block)
 		protected = strings.Replace(protected, block, token, 1)
@@ -317,6 +322,11 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 				// The wrapper is stored separately from the Markdown body.
 				// Restore literal code here, before escaping the whole title.
 				title = stdhtml.EscapeString(restoreCode.Replace(title))
+				// Media embeds were escaped and wrapped before the title. Resolve
+				// them here so the stored wrapper never contains another token.
+				if strings.Contains(title, trusted.prefix) {
+					title = trusted.restore(title)
+				}
 			}
 			calloutContent := strings.Join(contentLines, "\n")
 			open := fmt.Sprintf(
