@@ -132,19 +132,23 @@ func (r *Renderer) Render(content string) (string, []string) {
 	// Extract fenced code blocks first, then inline code from the remainder
 	fencedBlocks := findFencedBlocks(content)
 	protected := content
-	codeTokens := make([]string, 0, len(fencedBlocks))
+	codePairs := make([]string, 0, 2*len(fencedBlocks))
 	codeTokenSource := newTrustedChunks()
 	for _, block := range fencedBlocks {
 		token := codeTokenSource.wrap(block)
-		codeTokens = append(codeTokens, token)
+		codePairs = append(codePairs, token, block)
 		protected = strings.Replace(protected, block, token, 1)
 	}
 	// Now extract inline code from content with fenced blocks already removed
 	inlineBlocks := inlineCodeRegex.FindAllString(protected, -1)
-	codeBlocks := append(fencedBlocks, inlineBlocks...)
 	for _, block := range inlineBlocks {
+		// Unmatched backticks on opposite sides of a fence cannot form
+		// an inline span. Keep the fence token visible to the replacer.
+		if strings.Contains(block, codeTokenSource.prefix) {
+			continue
+		}
 		token := codeTokenSource.wrap(block)
-		codeTokens = append(codeTokens, token)
+		codePairs = append(codePairs, token, block)
 		protected = strings.Replace(protected, block, token, 1)
 	}
 
@@ -156,13 +160,11 @@ func (r *Renderer) Render(content string) (string, []string) {
 	}
 
 	// Pre-markdown processing (all on protected content)
-	processed := r.processObsidianImagesProtected(protected, trusted)
-	processed = r.processCalloutsProtected(processed, trusted)
+	restoreCode := strings.NewReplacer(codePairs...)
+	processed := r.processObsidianImagesProtected(protected, trusted, restoreCode)
+	processed = r.processCalloutsProtected(processed, trusted, restoreCode)
 
-	// Restore code blocks ONCE before markdown conversion
-	for i, block := range codeBlocks {
-		processed = strings.Replace(processed, codeTokens[i], block, 1)
-	}
+	processed = restoreCode.Replace(processed)
 
 	// Get buffer from pool (reduces allocations)
 	buf := bufferPool.Get().(*bytes.Buffer)
@@ -253,7 +255,7 @@ var calloutTypes = map[string]struct {
 // processCalloutsProtected converts Obsidian-style callouts (assumes code blocks already protected).
 // When trusted is non-nil (escape mode), the generated wrapper HTML is emitted
 // as trusted placeholder tokens and the custom title is HTML-escaped.
-func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks) string {
+func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
 	lines := strings.Split(content, "\n")
 	var result []string
 	i := 0
@@ -317,7 +319,14 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 			// Build the callout HTML (calloutType is regex-restricted to \w+;
 			// the title is author text, so escape it in escape mode)
 			if trusted != nil {
-				title = stdhtml.EscapeString(title)
+				// The wrapper is stored separately from the Markdown body.
+				// Restore literal code here, before escaping the whole title.
+				title = stdhtml.EscapeString(restoreCode.Replace(title))
+				// Media embeds were escaped and wrapped before the title. Resolve
+				// them here so the stored wrapper never contains another token.
+				if strings.Contains(title, trusted.prefix) {
+					title = trusted.restore(title)
+				}
 			}
 			calloutContent := strings.Join(contentLines, "\n")
 			open := fmt.Sprintf(
@@ -400,7 +409,7 @@ func resolveMediaSrc(filename, basePath string) string {
 // processObsidianImagesProtected converts Obsidian image/video/audio embeds (assumes code blocks already protected).
 // When trusted is non-nil (escape mode), the generated embed HTML is emitted
 // as trusted placeholder tokens with author-controlled values escaped.
-func (r *Renderer) processObsidianImagesProtected(content string, trusted *trustedChunks) string {
+func (r *Renderer) processObsidianImagesProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
 	return obsidianImageRegex.ReplaceAllStringFunc(content, func(match string) string {
 		submatches := obsidianImageRegex.FindStringSubmatch(match)
 		if len(submatches) < 2 {
@@ -431,8 +440,10 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 			if trusted == nil {
 				return fmt.Sprintf(format, append([]interface{}{src, alt}, args...)...)
 			}
-			src = stdhtml.EscapeString(src)
-			alt = stdhtml.EscapeString(alt)
+			// Stored embeds, including those nested in callout titles, will
+			// not be visited by the later Markdown code restoration pass.
+			src = stdhtml.EscapeString(restoreCode.Replace(src))
+			alt = stdhtml.EscapeString(restoreCode.Replace(alt))
 			return trusted.wrap(fmt.Sprintf(format, append([]interface{}{src, alt}, args...)...))
 		}
 
