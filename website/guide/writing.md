@@ -105,6 +105,7 @@ All CommonMark syntax works: headings, bold, italic, lists, links, images, code 
 End a quotation with a separate paragraph starting with an em dash to
 credit the author. A single `- Author` item after the quote text also works.
 Quoted lists with multiple items, nested lists and task lists stay as lists.
+In a raw HTML `<blockquote>`, use `<cite>` for the attribution.
 
 ```markdown
 > A garden is never finished.

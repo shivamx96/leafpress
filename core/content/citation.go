@@ -1,6 +1,8 @@
 package content
 
 import (
+	"bytes"
+	"html"
 	"unicode/utf8"
 
 	"github.com/yuin/goldmark/ast"
@@ -42,8 +44,19 @@ func citationBody(quote *ast.Blockquote, source []byte) ast.Node {
 		if !ok {
 			return nil
 		}
-		dash, size := utf8.DecodeRune(first.Segment.Value(source))
-		if dash != '—' && dash != '–' && dash != '-' {
+		value := first.Segment.Value(source)
+		_, size := utf8.DecodeRune(value)
+		dash := string(value[:size])
+		if dash == "&" {
+			// Entities are still encoded at this point in the Markdown tree.
+			end := bytes.IndexByte(value, ';')
+			if end < 0 {
+				return nil
+			}
+			size = end + 1
+			dash = html.UnescapeString(string(value[:size]))
+		}
+		if dash != "—" && dash != "–" && dash != "-" {
 			return nil
 		}
 		rest := first.Segment.WithStart(first.Segment.Start + size)

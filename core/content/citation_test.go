@@ -19,6 +19,9 @@ func TestBlockquoteCitations(t *testing.T) {
 			{"> Quote\n>\n> - *Author*", "<cite><em>Author</em></cite>"},
 			{"> Quote\n>\n> — **Author**", "<cite><strong>Author</strong></cite>"},
 			{"> Quote\n>\n> – Author", "<cite>Author</cite>"},
+			{"> Quote\n>\n> &mdash; Author", "<cite>Author</cite>"},
+			{"> Quote\n>\n> &#8211; *Author*", "<cite><em>Author</em></cite>"},
+			{"> Quote\n>\n> &amp; Author", "<p>&amp; Author</p>"},
 		} {
 			got, _ := r.Render(tc.markdown)
 			if !strings.Contains(got, tc.want) || strings.Count(got, "<cite>") != strings.Count(tc.want, "<cite>") {
