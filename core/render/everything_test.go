@@ -17,6 +17,9 @@ func TestEverythingRenderer(t *testing.T) {
 	if doc == "" {
 		t.Fatal("missing Everything section")
 	}
+	if !strings.Contains(doc, `href="/garden/feed.xml"`) || strings.Contains(doc, "/everything/feed.xml") {
+		t.Error("generated Everything listing should advertise only the global feed")
+	}
 	start := strings.Index(doc, "<main")
 	main := doc[start:strings.Index(doc, "</main>")]
 	if !strings.Contains(main, `href="/garden/notes/one/"`) || !strings.Contains(main, "One &amp; Two") || strings.Contains(main, `href="/garden/about/"`) {

@@ -90,6 +90,13 @@ type IndexData struct {
 	CurrentPath string // Current page path for nav active state
 }
 
+// HasSectionFeed excludes the home page and the generated Everything listing.
+// A real section named "everything" can still have its own feed.
+func (d IndexData) HasSectionFeed() bool {
+	return d.Site.RSS && d.CurrentPath != "" && d.CurrentPath != "/" &&
+		!(d.Site.Everything && d.CurrentPath == "/everything/")
+}
+
 // TagIndexData is the data passed to the tags index template
 type TagIndexData struct {
 	Site        SiteData
@@ -650,7 +657,8 @@ const baseTemplate = `<!DOCTYPE html>
   <link rel="apple-touch-icon" href="{{.Site.BasePath}}{{.Site.Favicon}}">{{else}}<link rel="icon" type="image/svg+xml" href="{{.Site.BasePath}}/favicon.svg">
   <link rel="icon" type="image/png" sizes="96x96" href="{{.Site.BasePath}}/favicon-96x96.png">
   <link rel="icon" type="image/x-icon" href="{{.Site.BasePath}}/favicon.ico">{{end}}
-  {{if .Site.RSS}}<link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="{{.Site.BasePath}}/feed.xml">{{end}}
+  {{- if .Site.RSS}}
+  <link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="{{.Site.BasePath}}/feed.xml">{{end}}
   {{block "feeds" .}}{{end}}
   {{range fontPreloads .Site.Theme}}<link rel="preload" href="{{$.Site.BasePath}}/{{.Path}}" as="font" type="{{.ContentType}}" crossorigin>
   {{end}}
@@ -2459,7 +2467,7 @@ const pageTemplate = `
 const indexTemplate = `
 {{define "title"}}{{.Title}} | {{.Site.Title}}{{end}}
 {{define "currentSlug"}}{{end}}
-{{define "feeds"}}{{if and .Site.RSS (ne .CurrentPath "/")}}<link rel="alternate" type="application/rss+xml" title="{{.Title}} | {{.Site.Title}}" href="{{.Site.BasePath}}{{.CurrentPath}}feed.xml">{{end}}{{end}}
+{{define "feeds"}}{{if .HasSectionFeed}}<link rel="alternate" type="application/rss+xml" title="{{.Title}} | {{.Site.Title}}" href="{{.Site.BasePath}}{{.CurrentPath}}feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="{{if and .Site.Description (eq .CurrentPath "/")}}{{.Site.Description}}{{else}}{{.Title}} - {{.Site.Title}}{{end}}">
   {{if .Site.BaseURL}}<link rel="canonical" href="{{.Site.BaseURL}}{{.CurrentPath}}">{{end}}

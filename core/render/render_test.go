@@ -482,6 +482,32 @@ func TestHeadingLinksPreserveTypographicPunctuation(t *testing.T) {
 	}
 }
 
+func TestNoFeedDiscoveryWithoutOrigin(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[{"slug":"posts/hello","title":"Hello","tags":["meta"]}]}}`)
+	for name, doc := range map[string]string{
+		"home": out.Index, "note": pageHTML(t, out, "posts/hello"),
+		"section": out.Sections[0].HTML, "tag": out.Tags.Pages[0].HTML,
+		"404": artifact(t, out, "404.html").Content,
+	} {
+		if strings.Contains(doc, "feed.xml") || strings.Contains(doc, `class="lp-rss-link"`) {
+			t.Errorf("%s advertises RSS without a base URL", name)
+		}
+	}
+	for _, item := range out.Artifacts {
+		if strings.HasSuffix(item.Path, "feed.xml") {
+			t.Errorf("unexpected feed without a base URL: %s", item.Path)
+		}
+	}
+}
+
+func TestEverythingFolderHasSectionFeed(t *testing.T) {
+	out := runJSON(t, `{"config":{"site":{"baseURL":"https://example.org"},"navigation":{"everything":false}},"content":{"pages":[{"slug":"everything/note","title":"Hello"}]}}`)
+	artifact(t, out, "everything/feed.xml")
+	if !strings.Contains(out.Sections[0].HTML, `href="/everything/feed.xml"`) {
+		t.Error("real everything folder missing its section feed")
+	}
+}
+
 func TestSectionAndTagFeedsAreEmittedAndDiscoverable(t *testing.T) {
 	out := runJSON(t, `{
 	  "render": {"slug": "g"},

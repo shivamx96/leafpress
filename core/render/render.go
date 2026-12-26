@@ -708,7 +708,7 @@ func resolveConfig(in *Input) (*config.Config, templates.SiteData, error) {
 		TOC:                 cfg.Features.TOC,
 		Graph:               cfg.Features.Graph,
 		Search:              cfg.Features.Search,
-		RSS:                 cfg.Features.RSS,
+		RSS:                 cfg.Features.RSS && sitegen.HasOrigin(cfg.Site.BaseURL),
 		Sharing:             cfg.Features.Sharing,
 		HeadExtra:           cfg.Site.HeadExtra,
 		FooterAttribution:   footerAttribution,
@@ -809,7 +809,7 @@ func renderArtifacts(
 	})
 	// The global feed.xml plus one feed per section and per tag, served
 	// beside the listing each mirrors.
-	if cfg.Features.RSS && hasOrigin {
+	if safeSite.RSS {
 		for _, feed := range sitegen.Feeds(artifactPages, rawSite, cfg.Site.BaseURL, time.Time{}) {
 			artifacts = append(artifacts, OutputArtifact{
 				Path:        feed.Path,
