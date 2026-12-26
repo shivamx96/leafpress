@@ -17,11 +17,11 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Go (for Hugo and leafpress)
-ENV GO_VERSION=1.27.2
+ENV GO_VERSION=1.27.5
 RUN arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
-      arm64) archive="go${GO_VERSION}.linux-arm64.tar.gz"; checksum="3450b45a3f9ee8568792736a5c5e70a1f2e9b36c35a8f74958c03e51d7d92bec" ;; \
-      amd64) archive="go${GO_VERSION}.linux-amd64.tar.gz"; checksum="63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445" ;; \
+      arm64) archive="go${GO_VERSION}.linux-arm64.tar.gz"; checksum="6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb" ;; \
+      amd64) archive="go${GO_VERSION}.linux-amd64.tar.gz"; checksum="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91" ;; \
       *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac \
     && curl -fsSL "https://go.dev/dl/${archive}" -o "/tmp/${archive}" \
