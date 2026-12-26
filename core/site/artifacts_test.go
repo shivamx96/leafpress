@@ -1,6 +1,7 @@
 package site
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"strings"
 	"testing"
@@ -74,6 +75,22 @@ func TestArtifactShapesAndOrdering(t *testing.T) {
 	}
 	if strings.Contains(feed, "<title>Section</title>") {
 		t.Error("RSS should exclude index pages")
+	}
+}
+
+func TestGraphCollectionsAreArrays(t *testing.T) {
+	for _, pages := range [][]*content.Page{nil, {{Slug: "first", Permalink: "/first/"}}} {
+		raw, _, err := GraphSearch(pages, content.NewLinkResolver(pages), "", true, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var graph Graph
+		if err := json.Unmarshal([]byte(raw), &graph); err != nil {
+			t.Fatal(err)
+		}
+		if graph.Nodes == nil || len(graph.Nodes) != len(pages) || graph.Edges == nil || len(graph.Edges) != 0 {
+			t.Fatalf("expected %d nodes and an empty edges array, got %s", len(pages), raw)
+		}
 	}
 }
 

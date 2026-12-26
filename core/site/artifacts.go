@@ -62,7 +62,9 @@ func GraphSearch(
 		return "", "", nil
 	}
 
-	var graph Graph
+	// The graph client iterates both collections, even in a new garden
+	// where there are no connections yet.
+	graph := Graph{Nodes: []GraphNode{}, Edges: []GraphEdge{}}
 	var searchIndex []SearchEntry
 	for _, page := range pages {
 		if genGraph {
