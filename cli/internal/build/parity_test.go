@@ -542,7 +542,7 @@ func TestParityStylesheetFonts(t *testing.T) {
 
 func TestHeadingLinksWithoutTOC(t *testing.T) {
 	dir := newTestProject(t)
-	const md = "## 日本語\n\n## A & B\n\n## Same\n\n## Same\n\n## Same-1"
+	const md = "## 日本語\n\n## A & B\n\n## Same\n\n## Same\n\n## Same-1\n\n## v1.1.4\n\n<h2 id=\"install\">Installation</h2>"
 	if err := os.WriteFile("note.md", []byte("---\ntoc: false\n---\n"+md), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -554,6 +554,9 @@ func TestHeadingLinksWithoutTOC(t *testing.T) {
 		t.Fatal(err)
 	}
 	off := false
+	if !strings.Contains(string(native), `<h2 id="install">Installation`) {
+		t.Error("lost the manually specified HTML heading id")
+	}
 	out, err := render.Render(&render.Input{Content: render.Content{Pages: []render.InputPage{
 		{Slug: "note", Markdown: md, TOC: &off},
 	}}})
@@ -564,7 +567,10 @@ func TestHeadingLinksWithoutTOC(t *testing.T) {
 		if strings.Contains(doc, `class="lp-toc"`) {
 			t.Error("unexpected table of contents")
 		}
-		for _, id := range []string{"日本語", "a-b", "same", "same-1", "same-1-1"} {
+		if !strings.Contains(doc, `id="v114"`) {
+			t.Error("lost pre-existing version link")
+		}
+		for _, id := range []string{"日本語", "a-b", "same", "same-1", "same-1-1", "v1-1-4"} {
 			if strings.Count(doc, `id="`+id+`"`) != 1 || !strings.Contains(doc, `href="#`+id+`"`) {
 				t.Errorf("missing or duplicate fragment %q", id)
 			}

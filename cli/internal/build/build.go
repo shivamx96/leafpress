@@ -1309,15 +1309,11 @@ func (b *Builder) renderPage(page *content.Page, siteData templates.SiteData) er
 	}
 	defer f.Close()
 
-	// Heading fragments must stay stable when the TOC is hidden.
-	htmlContent, toc := templates.ExtractTOC(page.HTMLContent)
 	showTOC := siteData.TOC
 	if page.TOC != nil {
 		showTOC = *page.TOC
 	}
-	if !showTOC {
-		toc = nil
-	}
+	htmlContent, toc := templates.PrepareHeadings(page.HTMLContent, showTOC)
 
 	// Render template
 	data := templates.PageData{
