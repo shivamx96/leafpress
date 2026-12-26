@@ -116,6 +116,18 @@ func TestExtractTOCUniqueFragments(t *testing.T) {
 	}
 }
 
+func TestPrepareHeadingsKeepsExistingLinksWithoutTOC(t *testing.T) {
+	doc, toc := PrepareHeadings(`<h2>Install</h2><h2 id="install">Installation</h2><h3 id="v114">v1.1.4</h3>`, false)
+	if len(toc) != 0 {
+		t.Errorf("unexpected TOC %v", toc)
+	}
+	for _, want := range []string{`<h2 id="install-1">`, `<h2 id="install">Installation`, `href="#installation"`, `<h3 id="v114">`, `href="#v1-1-4"`} {
+		if strings.Count(doc, want) != 1 {
+			t.Errorf("expected %q once in %s", want, doc)
+		}
+	}
+}
+
 func TestExtractTOC_SpecialChars(t *testing.T) {
 	input := `<h2>Video &amp; Audio</h2>`
 	html, toc := ExtractTOC(input)

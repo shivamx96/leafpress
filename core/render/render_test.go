@@ -472,6 +472,16 @@ func TestSiteConfigAndStyleMatchLeafpressSemantics(t *testing.T) {
 	}
 }
 
+func TestHeadingLinksPreserveTypographicPunctuation(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[{"slug":"note","markdown":"## What's Not Included\n\n## Don't\n\n## 1️⃣ Setup\n\n## LP Search Input"}]}}`)
+	doc := pageHTML(t, out, "note")
+	for _, id := range []string{"whats-not-included", "dont", "1-setup", "lp-search-input-1"} {
+		if strings.Count(doc, `id="`+id+`"`) != 1 || !strings.Contains(doc, `href="#`+id+`"`) {
+			t.Errorf("missing or duplicate fragment %q", id)
+		}
+	}
+}
+
 func TestSectionAndTagFeedsAreEmittedAndDiscoverable(t *testing.T) {
 	out := runJSON(t, `{
 	  "render": {"slug": "g"},

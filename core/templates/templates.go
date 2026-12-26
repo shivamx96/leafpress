@@ -490,19 +490,35 @@ func UnhostedFamilies(theme config.Theme) []string {
 
 // ExtractTOC extracts headings from HTML content and adds IDs to them
 func ExtractTOC(htmlContent string) (string, []TOCItem) {
+	return PrepareHeadings(htmlContent, true)
+}
+
+// PrepareHeadings links headings and optionally builds the table of contents.
+// When the TOC is hidden, keep existing fragments from Goldmark or raw HTML.
+func PrepareHeadings(htmlContent string, showTOC bool) (string, []TOCItem) {
 	if !strings.Contains(htmlContent, "<h2") && !strings.Contains(htmlContent, "<h3") {
 		return htmlContent, nil
 	}
 	var toc []TOCItem
 	// Preserve IDs outside the headings we rewrite (including h1 and h4–h6).
 	// Each entry also tracks the next suffix to try for that base.
-	nextSuffix := make(map[string]int)
+	nextSuffix := map[string]int{
+		"lp-nav-tools": 1, "lp-graph-overlay": 1, "lp-graph-panel-body": 1,
+		"lp-search-overlay": 1, "lp-search-input": 1, "lp-search-results": 1,
+	}
+	legacy := make(map[string]bool)
 	for _, tag := range htmlTagRegex.FindAllString(htmlContent, -1) {
-		if strings.HasPrefix(tag, "<h2 ") || strings.HasPrefix(tag, "<h3 ") {
+		attr := idAttrRegex.FindStringSubmatch(tag)
+		if attr == nil {
 			continue
 		}
-		if id := idAttrRegex.FindStringSubmatch(tag); id != nil {
-			nextSuffix[strings.Trim(id[1], `"'`)] = 1
+		id := html.UnescapeString(strings.Trim(attr[1], `"'`))
+		if strings.HasPrefix(tag, "<h2 ") || strings.HasPrefix(tag, "<h3 ") {
+			if !showTOC && id != "" {
+				legacy[id] = true
+			}
+		} else {
+			nextSuffix[id] = 1
 		}
 	}
 
@@ -522,36 +538,47 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 		// Unescape HTML entities (e.g., &amp; -> &, &#39; -> ')
 		plainText = html.UnescapeString(plainText)
 
+		// Reserve pre-existing fragments before allocating new ones so a
+		// preceding heading cannot steal a later heading's old link.
+		var oldID string
+		if !showTOC {
+			if attr := idAttrRegex.FindStringSubmatch(attrs); attr != nil {
+				oldID = html.UnescapeString(strings.Trim(attr[1], `"'`))
+				delete(legacy, oldID)
+			}
+		}
 		// A generated suffix can itself occur as a heading ("Setup-1").
 		base := generateHeadingID(plainText)
 		id := base
-		for nextSuffix[id] != 0 {
-			id = base + "-" + strconv.Itoa(nextSuffix[base])
-			nextSuffix[base]++
+		for n := max(1, nextSuffix[base]); nextSuffix[id] != 0 || legacy[id]; n++ {
+			id = base + "-" + strconv.Itoa(n)
+			if !legacy[base] {
+				nextSuffix[base] = n + 1
+			}
 		}
 		nextSuffix[id] = 1
 
-		// Add to TOC
-		levelInt := 2
-		if level == "3" {
-			levelInt = 3
+		if showTOC {
+			// Templates use text/template. Escape decoded author text again
+			// before it reaches the table of contents.
+			toc = append(toc, TOCItem{
+				ID:    id,
+				Text:  html.EscapeString(plainText),
+				Level: int(level[0] - '0'),
+			})
 		}
-		toc = append(toc, TOCItem{
-			ID: id,
-			// Templates use text/template because rendered markdown is inserted
-			// deliberately. Escape TOC labels before they cross that raw boundary:
-			// hosted markdown is escaped first, and UnescapeString above must not
-			// resurrect author HTML as live markup in the generated TOC.
-			Text:  html.EscapeString(plainText),
-			Level: levelInt,
-		})
 
 		attrs = idAttrRegex.ReplaceAllString(attrs, "")
-		anchor := `<a class="lp-heading-anchor" href="#` + id + `" aria-hidden="true">#</a>`
-		if attrs != "" {
-			return "<h" + level + attrs + " id=\"" + id + "\">" + text + " " + anchor + "</h" + level + ">"
+		headingID, anchorID := id, ""
+		if oldID != "" && nextSuffix[oldID] == 0 {
+			// Keep the original id on the heading. The link itself can
+			// serve as the target of the new readable fragment.
+			nextSuffix[oldID] = 1
+			headingID = html.EscapeString(oldID)
+			anchorID = ` id="` + id + `"`
 		}
-		return "<h" + level + " id=\"" + id + "\">" + text + " " + anchor + "</h" + level + ">"
+		anchor := `<a class="lp-heading-anchor"` + anchorID + ` href="#` + id + `" aria-hidden="true">#</a>`
+		return "<h" + level + attrs + " id=\"" + headingID + "\">" + text + " " + anchor + "</h" + level + ">"
 	})
 
 	return modifiedHTML, toc
@@ -561,6 +588,7 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 func generateHeadingID(text string) string {
 	var id strings.Builder
 	separator := false
+	afterLetter := false
 	for _, r := range norm.NFC.String(text) {
 		switch {
 		case unicode.IsLetter(r) || unicode.IsNumber(r):
@@ -569,10 +597,15 @@ func generateHeadingID(text string) string {
 			}
 			id.WriteRune(unicode.ToLower(r))
 			separator = false
-		case unicode.IsMark(r) && id.Len() > 0 && !separator:
+			afterLetter = unicode.IsLetter(r)
+		case unicode.IsMark(r) && afterLetter:
 			id.WriteRune(r)
-		default:
+		case r <= unicode.MaxASCII || unicode.IsSpace(r):
 			separator = true
+			afterLetter = false
+		default:
+			// Typographic apostrophes and symbols were historically dropped.
+			afterLetter = false
 		}
 	}
 	if id.Len() == 0 {
