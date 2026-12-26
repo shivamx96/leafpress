@@ -9,6 +9,37 @@ import (
 	"github.com/shivamx96/leafpress/core/config"
 )
 
+func TestBOMPublicationFlags(t *testing.T) {
+	dir := newTestProject(t)
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org"
+	b := New(cfg, Options{Strict: true})
+	write := func(name, flag string) {
+		t.Helper()
+		if err := os.WriteFile(name, []byte("\uFEFF---\n"+flag+"\n---\nExcluded body"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("draft.md", "draft: true")
+	write("_index.md", "publish: false")
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "hello")
+	write("note.md", "publish: false")
+	if _, err := b.RebuildIncremental(filepath.Join(dir, "note.md"), ChangeModify); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"index.html", "draft/index.html", "note/index.html"} {
+		if _, err := os.Stat(filepath.Join("_site", path)); !os.IsNotExist(err) {
+			t.Errorf("unexpected published output %s (stat error %v)", path, err)
+		}
+	}
+	for _, path := range []string{"search-index.json", "graph.json", "feed.xml", "sitemap.xml"} {
+		assertFileNotContains(t, filepath.Join("_site", path), "Excluded body", "/draft/", "/note/")
+	}
+}
+
 func TestExplicitPublishingAndIncrementalWithdrawal(t *testing.T) {
 	dir := newTestProject(t)
 	write := func(name, body string) string {
