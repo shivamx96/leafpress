@@ -429,7 +429,8 @@ html.lp-no-js .lp-nav .lp-nav-tools {
 .lp-content h3[id],
 .lp-content h4[id],
 .lp-content h5[id],
-.lp-content h6[id] {
+.lp-content h6[id],
+.lp-content .lp-heading-anchor[id] {
   scroll-margin-top: var(--lp-nav-offset, calc(var(--lp-nav-height) + 2rem));
 }
 

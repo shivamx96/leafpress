@@ -27,6 +27,7 @@ func TestGenerateHeadingID(t *testing.T) {
 		{"leading trailing spaces", "  hello  ", "hello"},
 		{"with emoji", "Hello 🌱 World", "hello-world"},
 		{"only emoji", "🌱🌿", "heading"},
+		{"information emoji", "ℹ️ Info", "info"},
 		{"punctuation", "?!", "heading"},
 		{"Unicode", "Über 日本語", "über-日本語"},
 		{"combining marks", "हिन्दी", "हिन्दी"},

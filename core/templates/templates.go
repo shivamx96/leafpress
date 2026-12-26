@@ -589,6 +589,9 @@ func generateHeadingID(text string) string {
 	var id strings.Builder
 	separator := false
 	afterLetter := false
+	// The emoji presentation of the information symbol is classified
+	// as a letter. Preserve the existing fragment for "ℹ️ Info".
+	text = strings.ReplaceAll(text, "ℹ️", "")
 	for _, r := range norm.NFC.String(text) {
 		switch {
 		case unicode.IsLetter(r) || unicode.IsNumber(r):
