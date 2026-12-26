@@ -329,9 +329,20 @@ func (s *Server) watchFiles() {
 				return
 			}
 
+			// Get relative path for checking
+			relPath, err := filepath.Rel(cwd, event.Name)
+			if err != nil {
+				relPath = event.Name
+			}
+
+			ext := filepath.Ext(event.Name)
+			isStaticFile := isStaticTree(relPath)
+
 			// Determine change type
 			var changeType build.ChangeType
-			if event.Op&fsnotify.Remove != 0 {
+			if event.Has(fsnotify.Rename) && !isStaticFile && ext == ".md" {
+				changeType = build.ChangeRename
+			} else if event.Op&fsnotify.Remove != 0 {
 				changeType = build.ChangeDelete
 			} else if event.Op&fsnotify.Create != 0 {
 				changeType = build.ChangeCreate
@@ -350,16 +361,8 @@ func (s *Server) watchFiles() {
 				}
 			}
 
-			// Get relative path for checking
-			relPath, err := filepath.Rel(cwd, event.Name)
-			if err != nil {
-				relPath = event.Name
-			}
-
 			// Check if it's a file we care about
-			ext := filepath.Ext(event.Name)
 			base := filepath.Base(event.Name)
-			isStaticFile := isStaticTree(relPath)
 			if ext != ".md" && ext != ".css" && base != "leafpress.json" && !isStaticFile {
 				continue
 			}
@@ -399,6 +402,18 @@ func (s *Server) watchFiles() {
 				paths = append(paths, path)
 			}
 			sort.Strings(paths)
+			// A rename rescans the garden. Include any pending config
+			// change in that rebuild and skip redundant destination events.
+			for _, path := range paths {
+				if pending[path] == build.ChangeRename {
+					configPath := filepath.Join(cwd, "leafpress.json")
+					if _, changed := pending[configPath]; changed {
+						path = configPath
+					}
+					paths = []string{path}
+					break
+				}
+			}
 			for _, path := range paths {
 				s.rebuildIncremental(path, pending[path])
 			}
@@ -415,6 +430,9 @@ func (s *Server) watchFiles() {
 }
 
 func mergeChangeType(previous, next build.ChangeType) build.ChangeType {
+	if previous == build.ChangeRename || next == build.ChangeRename {
+		return build.ChangeRename
+	}
 	if next == build.ChangeDelete || next == build.ChangeCreate {
 		return next
 	}

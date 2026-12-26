@@ -24,6 +24,8 @@ func TestMergeChangeType(t *testing.T) {
 		{name: "create then modify stays create", previous: build.ChangeCreate, next: build.ChangeModify, want: build.ChangeCreate},
 		{name: "delete then create becomes create", previous: build.ChangeDelete, next: build.ChangeCreate, want: build.ChangeCreate},
 		{name: "modify then delete becomes delete", previous: build.ChangeModify, next: build.ChangeDelete, want: build.ChangeDelete},
+		{name: "rename then recreate rescans both paths", previous: build.ChangeRename, next: build.ChangeCreate, want: build.ChangeRename},
+		{name: "write then rename rescans both paths", previous: build.ChangeModify, next: build.ChangeRename, want: build.ChangeRename},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

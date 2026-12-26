@@ -43,6 +43,9 @@ For example, preview new drafts on a different port:
 leafpress serve --drafts --port 4000
 ```
 
+Renaming a Markdown note triggers a full preview rebuild so that the old
+URL and search entry disappear together.
+
 Before publishing, remove `draft: true` from ready notes and run:
 
 ```bash
