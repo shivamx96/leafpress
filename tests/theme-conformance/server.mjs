@@ -52,6 +52,17 @@ function buildFixtures() {
   mkdirSync(publicRoot, { recursive: true });
   run("go", ["build", "-o", binaryPath, "./cli/cmd/leafpress"]);
 
+  // Exercise the real starter garden before the first wiki-link is added.
+  const starter = join(workRoot, "sources", "starter");
+  mkdirSync(starter, { recursive: true });
+  run(binaryPath, ["init"], { cwd: starter });
+  const starterConfig = join(starter, "leafpress.json");
+  const config = JSON.parse(readFileSync(starterConfig, "utf8"));
+  config.site.baseURL = `http://${host}:${port}/starter`;
+  writeFileSync(starterConfig, JSON.stringify(config));
+  run(binaryPath, ["build", "--strict"], { cwd: starter });
+  cpSync(join(starter, "_site"), join(publicRoot, "starter"), { recursive: true });
+
   for (const theme of themes) {
     for (const navStyle of navStyles) {
       for (const activeStyle of activeStyles) {
