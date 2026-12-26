@@ -132,19 +132,18 @@ func (r *Renderer) Render(content string) (string, []string) {
 	// Extract fenced code blocks first, then inline code from the remainder
 	fencedBlocks := findFencedBlocks(content)
 	protected := content
-	codeTokens := make([]string, 0, len(fencedBlocks))
+	codePairs := make([]string, 0, 2*len(fencedBlocks))
 	codeTokenSource := newTrustedChunks()
 	for _, block := range fencedBlocks {
 		token := codeTokenSource.wrap(block)
-		codeTokens = append(codeTokens, token)
+		codePairs = append(codePairs, token, block)
 		protected = strings.Replace(protected, block, token, 1)
 	}
 	// Now extract inline code from content with fenced blocks already removed
 	inlineBlocks := inlineCodeRegex.FindAllString(protected, -1)
-	codeBlocks := append(fencedBlocks, inlineBlocks...)
 	for _, block := range inlineBlocks {
 		token := codeTokenSource.wrap(block)
-		codeTokens = append(codeTokens, token)
+		codePairs = append(codePairs, token, block)
 		protected = strings.Replace(protected, block, token, 1)
 	}
 
@@ -157,12 +156,10 @@ func (r *Renderer) Render(content string) (string, []string) {
 
 	// Pre-markdown processing (all on protected content)
 	processed := r.processObsidianImagesProtected(protected, trusted)
-	processed = r.processCalloutsProtected(processed, trusted)
+	restoreCode := strings.NewReplacer(codePairs...)
+	processed = r.processCalloutsProtected(processed, trusted, restoreCode)
 
-	// Restore code blocks ONCE before markdown conversion
-	for i, block := range codeBlocks {
-		processed = strings.Replace(processed, codeTokens[i], block, 1)
-	}
+	processed = restoreCode.Replace(processed)
 
 	// Get buffer from pool (reduces allocations)
 	buf := bufferPool.Get().(*bytes.Buffer)
@@ -253,7 +250,7 @@ var calloutTypes = map[string]struct {
 // processCalloutsProtected converts Obsidian-style callouts (assumes code blocks already protected).
 // When trusted is non-nil (escape mode), the generated wrapper HTML is emitted
 // as trusted placeholder tokens and the custom title is HTML-escaped.
-func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks) string {
+func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
 	lines := strings.Split(content, "\n")
 	var result []string
 	i := 0
@@ -317,7 +314,9 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 			// Build the callout HTML (calloutType is regex-restricted to \w+;
 			// the title is author text, so escape it in escape mode)
 			if trusted != nil {
-				title = stdhtml.EscapeString(title)
+				// The wrapper is stored separately from the Markdown body.
+				// Restore literal code here, before escaping the whole title.
+				title = stdhtml.EscapeString(restoreCode.Replace(title))
 			}
 			calloutContent := strings.Join(contentLines, "\n")
 			open := fmt.Sprintf(

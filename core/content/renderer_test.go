@@ -591,6 +591,25 @@ func TestRender_UnknownCalloutTypeTitle(t *testing.T) {
 	}
 }
 
+func TestRenderCalloutTitleRestoresProtectedCode(t *testing.T) {
+	const input = "> [!note] Use `go` and `go`\n> Body with `code`\n\n> [!tip] Try `![[file.png]]`\n> More"
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		got, _ := r.Render(input)
+		for _, want := range []string{"Use `go` and `go`</div>", "Try `![[file.png]]`</div>", "Body with <code>code</code>"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("missing %q in %s", want, got)
+			}
+		}
+		if again, _ := r.Render(input); again != got {
+			t.Errorf("callout output changed on a second render: %s", again)
+		}
+	}
+	got, _ := escapingRenderer(nil, false, "").Render("> [!note] Use `<b>&`\n> Text")
+	if !strings.Contains(got, "Use `&lt;b&gt;&amp;`</div>") {
+		t.Errorf("expected title code escaped once, got %s", got)
+	}
+}
+
 func TestRender_EscapeModeCalloutTitleEscaped(t *testing.T) {
 	r := escapingRenderer(nil, false, "")
 	html, _ := r.Render("> [!note] <img src=x onerror=alert(1)>\n> body")
