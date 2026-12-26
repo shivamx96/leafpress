@@ -540,6 +540,44 @@ func TestParityStylesheetFonts(t *testing.T) {
 	}
 }
 
+func TestHeadingLinksWithoutTOC(t *testing.T) {
+	dir := newTestProject(t)
+	const md = "## 日本語\n\n## A & B\n\n## Same\n\n## Same\n\n## Same-1\n\n## v1.1.4\n\n<h2 id=\"install\">Installation</h2>"
+	if err := os.WriteFile("note.md", []byte("---\ntoc: false\n---\n"+md), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	native, err := os.ReadFile(filepath.Join(dir, "_site/note/index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if !strings.Contains(string(native), `<h2 id="install">Installation`) {
+		t.Error("lost the manually specified HTML heading id")
+	}
+	out, err := render.Render(&render.Input{Content: render.Content{Pages: []render.InputPage{
+		{Slug: "note", Markdown: md, TOC: &off},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range []string{string(native), pageBySlug(t, out, "note")} {
+		if strings.Contains(doc, `class="lp-toc"`) {
+			t.Error("unexpected table of contents")
+		}
+		if !strings.Contains(doc, `id="v114"`) {
+			t.Error("lost pre-existing version link")
+		}
+		for _, id := range []string{"日本語", "a-b", "same", "same-1", "same-1-1", "v1-1-4"} {
+			if strings.Count(doc, `id="`+id+`"`) != 1 || !strings.Contains(doc, `href="#`+id+`"`) {
+				t.Errorf("missing or duplicate fragment %q", id)
+			}
+		}
+	}
+}
+
 // pageBySlug returns a renderer page's HTML.
 func pageBySlug(t *testing.T, out *render.Output, slug string) string {
 	t.Helper()

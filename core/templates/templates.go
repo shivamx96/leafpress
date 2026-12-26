@@ -13,19 +13,19 @@ import (
 	"strconv"
 	"strings"
 	"text/template" // text/template used instead of html/template for performance — safe because leafpress is a trusted-content SSG (single author, no user-submitted input)
+	"unicode"
 
 	"github.com/shivamx96/leafpress/core/assets"
 	"github.com/shivamx96/leafpress/core/config"
 	"github.com/shivamx96/leafpress/core/content"
+	"golang.org/x/text/unicode/norm"
 )
 
-// Pre-compiled regexes for ExtractTOC and generateHeadingID (compiled once at startup)
+// Heading links and the table of contents share the same fragments.
 var (
-	headingRegex    = regexp.MustCompile(`<h([2-3])([^>]*)>(.*?)</h[2-3]>`)
-	htmlTagRegex    = regexp.MustCompile(`<[^>]*>`)
-	idAttrRegex     = regexp.MustCompile(`id\s*=`)
-	nonASCIIRegex   = regexp.MustCompile(`[^\x00-\x7F]+`)
-	nonAlphaNumeric = regexp.MustCompile(`[^a-z0-9]+`)
+	headingRegex = regexp.MustCompile(`(?s)<h([23])\b([^>]*)>(.*?)</h[23]>`)
+	htmlTagRegex = regexp.MustCompile(`<[^>]*>`)
+	idAttrRegex  = regexp.MustCompile(`(?i)\s+id\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
 )
 
 // Cached templates singleton (parsed once at first use)
@@ -490,8 +490,37 @@ func UnhostedFamilies(theme config.Theme) []string {
 
 // ExtractTOC extracts headings from HTML content and adds IDs to them
 func ExtractTOC(htmlContent string) (string, []TOCItem) {
+	return PrepareHeadings(htmlContent, true)
+}
+
+// PrepareHeadings links headings and optionally builds the table of contents.
+// When the TOC is hidden, keep existing fragments from Goldmark or raw HTML.
+func PrepareHeadings(htmlContent string, showTOC bool) (string, []TOCItem) {
+	if !strings.Contains(htmlContent, "<h2") && !strings.Contains(htmlContent, "<h3") {
+		return htmlContent, nil
+	}
 	var toc []TOCItem
-	idCounter := make(map[string]int)
+	// Preserve IDs outside the headings we rewrite (including h1 and h4–h6).
+	// Each entry also tracks the next suffix to try for that base.
+	nextSuffix := map[string]int{
+		"lp-nav-tools": 1, "lp-graph-overlay": 1, "lp-graph-panel-body": 1,
+		"lp-search-overlay": 1, "lp-search-input": 1, "lp-search-results": 1,
+	}
+	legacy := make(map[string]bool)
+	for _, tag := range htmlTagRegex.FindAllString(htmlContent, -1) {
+		attr := idAttrRegex.FindStringSubmatch(tag)
+		if attr == nil {
+			continue
+		}
+		id := html.UnescapeString(strings.Trim(attr[1], `"'`))
+		if strings.HasPrefix(tag, "<h2 ") || strings.HasPrefix(tag, "<h3 ") {
+			if !showTOC && id != "" {
+				legacy[id] = true
+			}
+		} else {
+			nextSuffix[id] = 1
+		}
+	}
 
 	modifiedHTML := headingRegex.ReplaceAllStringFunc(htmlContent, func(match string) string {
 		// Extract level, attributes, and text
@@ -509,43 +538,47 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 		// Unescape HTML entities (e.g., &amp; -> &, &#39; -> ')
 		plainText = html.UnescapeString(plainText)
 
-		// Generate ID from text
-		id := generateHeadingID(plainText)
+		// Reserve pre-existing fragments before allocating new ones so a
+		// preceding heading cannot steal a later heading's old link.
+		var oldID string
+		if !showTOC {
+			if attr := idAttrRegex.FindStringSubmatch(attrs); attr != nil {
+				oldID = html.UnescapeString(strings.Trim(attr[1], `"'`))
+				delete(legacy, oldID)
+			}
+		}
+		// A generated suffix can itself occur as a heading ("Setup-1").
+		base := generateHeadingID(plainText)
+		id := base
+		for n := max(1, nextSuffix[base]); nextSuffix[id] != 0 || legacy[id]; n++ {
+			id = base + "-" + strconv.Itoa(n)
+			if !legacy[base] {
+				nextSuffix[base] = n + 1
+			}
+		}
+		nextSuffix[id] = 1
 
-		// Handle duplicate IDs
-		if count, exists := idCounter[id]; exists {
-			idCounter[id] = count + 1
-			id = id + "-" + strconv.Itoa(count)
-		} else {
-			idCounter[id] = 1
+		if showTOC {
+			// Templates use text/template. Escape decoded author text again
+			// before it reaches the table of contents.
+			toc = append(toc, TOCItem{
+				ID:    id,
+				Text:  html.EscapeString(plainText),
+				Level: int(level[0] - '0'),
+			})
 		}
 
-		// Add to TOC
-		levelInt := 2
-		if level == "3" {
-			levelInt = 3
+		attrs = idAttrRegex.ReplaceAllString(attrs, "")
+		headingID, anchorID := id, ""
+		if oldID != "" && nextSuffix[oldID] == 0 {
+			// Keep the original id on the heading. The link itself can
+			// serve as the target of the new readable fragment.
+			nextSuffix[oldID] = 1
+			headingID = html.EscapeString(oldID)
+			anchorID = ` id="` + id + `"`
 		}
-		toc = append(toc, TOCItem{
-			ID: id,
-			// Templates use text/template because rendered markdown is inserted
-			// deliberately. Escape TOC labels before they cross that raw boundary:
-			// hosted markdown is escaped first, and UnescapeString above must not
-			// resurrect author HTML as live markup in the generated TOC.
-			Text:  html.EscapeString(plainText),
-			Level: levelInt,
-		})
-
-		// If heading already has an id from goldmark, replace it with ours for consistency
-		if attrs != "" && idAttrRegex.MatchString(attrs) {
-			// Replace existing id with our generated one
-			existingIDRegex := regexp.MustCompile(`\s*id="[^"]*"`)
-			attrs = existingIDRegex.ReplaceAllString(attrs, "")
-		}
-		anchor := `<a class="lp-heading-anchor" href="#` + id + `" aria-hidden="true">#</a>`
-		if attrs != "" {
-			return "<h" + level + attrs + " id=\"" + id + "\">" + text + " " + anchor + "</h" + level + ">"
-		}
-		return "<h" + level + " id=\"" + id + "\">" + text + " " + anchor + "</h" + level + ">"
+		anchor := `<a class="lp-heading-anchor"` + anchorID + ` href="#` + id + `" aria-hidden="true">#</a>`
+		return "<h" + level + attrs + " id=\"" + headingID + "\">" + text + " " + anchor + "</h" + level + ">"
 	})
 
 	return modifiedHTML, toc
@@ -553,22 +586,35 @@ func ExtractTOC(htmlContent string) (string, []TOCItem) {
 
 // generateHeadingID creates a URL-safe ID from heading text
 func generateHeadingID(text string) string {
-	// Remove emojis and other non-ASCII characters first
-	id := nonASCIIRegex.ReplaceAllString(text, "")
-
-	// Trim spaces that may be left after emoji removal
-	id = strings.TrimSpace(id)
-
-	// Convert to lowercase
-	id = strings.ToLower(id)
-
-	// Replace spaces and special characters with hyphens
-	id = nonAlphaNumeric.ReplaceAllString(id, "-")
-
-	// Remove leading/trailing hyphens
-	id = strings.Trim(id, "-")
-
-	return id
+	var id strings.Builder
+	separator := false
+	afterLetter := false
+	// The emoji presentation of the information symbol is classified
+	// as a letter. Preserve the existing fragment for "ℹ️ Info".
+	text = strings.ReplaceAll(text, "ℹ️", "")
+	for _, r := range norm.NFC.String(text) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsNumber(r):
+			if separator && id.Len() > 0 {
+				id.WriteByte('-')
+			}
+			id.WriteRune(unicode.ToLower(r))
+			separator = false
+			afterLetter = unicode.IsLetter(r)
+		case unicode.IsMark(r) && afterLetter:
+			id.WriteRune(r)
+		case r <= unicode.MaxASCII || unicode.IsSpace(r):
+			separator = true
+			afterLetter = false
+		default:
+			// Typographic apostrophes and symbols were historically dropped.
+			afterLetter = false
+		}
+	}
+	if id.Len() == 0 {
+		return "heading"
+	}
+	return id.String()
 }
 
 // Template strings

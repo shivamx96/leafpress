@@ -26,7 +26,12 @@ func TestGenerateHeadingID(t *testing.T) {
 		{"multiple spaces", "hello   world", "hello-world"},
 		{"leading trailing spaces", "  hello  ", "hello"},
 		{"with emoji", "Hello 🌱 World", "hello-world"},
-		{"only emoji", "🌱🌿", ""},
+		{"only emoji", "🌱🌿", "heading"},
+		{"information emoji", "ℹ️ Info", "info"},
+		{"punctuation", "?!", "heading"},
+		{"Unicode", "Über 日本語", "über-日本語"},
+		{"combining marks", "हिन्दी", "हिन्दी"},
+		{"decomposed accent", "Cafe\u0301", "café"},
 		{"with punctuation", "What's New?", "what-s-new"},
 		{"hyphens already", "my-page-title", "my-page-title"},
 		{"mixed case", "CamelCase Title", "camelcase-title"},
@@ -94,6 +99,33 @@ func TestExtractTOC_DuplicateHeadings(t *testing.T) {
 	}
 	if toc[2].ID != "setup-2" {
 		t.Errorf("toc[2].ID = %q, want \"setup-2\"", toc[2].ID)
+	}
+}
+
+func TestExtractTOCUniqueFragments(t *testing.T) {
+	input := `<h1 id="setup">Setup</h1><h2>Setup</h2><h3>Setup-1</h3><h2>Setup</h2>
+<h2>🌱</h2><h2>日本語</h2><h3>日本語</h3><h4 id="heading">Other</h4>`
+	doc, toc := ExtractTOC(input)
+	want := []string{"setup-1", "setup-1-1", "setup-2", "heading-1", "日本語", "日本語-1"}
+	if len(toc) != len(want) {
+		t.Fatalf("got %d headings, want %d", len(toc), len(want))
+	}
+	for i, id := range want {
+		if toc[i].ID != id || strings.Count(doc, `id="`+id+`"`) != 1 || !strings.Contains(doc, `href="#`+id+`"`) {
+			t.Errorf("expected a unique link to %q at index %d, got %s", id, i, doc)
+		}
+	}
+}
+
+func TestPrepareHeadingsKeepsExistingLinksWithoutTOC(t *testing.T) {
+	doc, toc := PrepareHeadings(`<h2>Install</h2><h2 id="install">Installation</h2><h3 id="v114">v1.1.4</h3>`, false)
+	if len(toc) != 0 {
+		t.Errorf("unexpected TOC %v", toc)
+	}
+	for _, want := range []string{`<h2 id="install-1">`, `<h2 id="install">Installation`, `href="#installation"`, `<h3 id="v114">`, `href="#v1-1-4"`} {
+		if strings.Count(doc, want) != 1 {
+			t.Errorf("expected %q once in %s", want, doc)
+		}
 	}
 }
 

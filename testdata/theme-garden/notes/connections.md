@@ -11,6 +11,8 @@ toc: false
 
 A useful garden is a network rather than a folder of isolated pages.
 
+## Links & backlinks
+
 The [[notes/components|component gallery]] defines the visual vocabulary. The
 [[notes/callouts|callout conservatory]] tests semantic surfaces, while the
 [[projects/glasshouse|glasshouse project]] applies those ideas to a project.

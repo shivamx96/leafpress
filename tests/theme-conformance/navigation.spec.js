@@ -11,6 +11,23 @@ async function expectHeadingClear(page) {
   })).toBeGreaterThanOrEqual(12);
 }
 
+test("a heading link with a legacy ID stays clear of the floating nav", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/classic-glassy-box/notes/connections/");
+  await page.evaluate(() => document.fonts.ready);
+  // Give this short note enough space to scroll to the heading.
+  await page.addStyleTag({ content: ".lp-content { padding-block: 120vh; }" });
+  const heading = page.locator(".lp-content h2");
+  await expect(heading).toHaveAttribute("id", "links--backlinks");
+  const link = heading.locator(".lp-heading-anchor");
+  await expect(link).toHaveAttribute("href", "#links-backlinks");
+  await link.evaluate(el => el.click());
+  await expect(page.locator(".lp-nav")).toHaveClass(/lp-nav--pill/);
+  await expect.poll(() => heading.evaluate(el =>
+    el.getBoundingClientRect().top - document.querySelector(".lp-nav").getBoundingClientRect().bottom
+  )).toBeGreaterThan(0);
+});
+
 for (const theme of themes) {
   test(`${theme} keeps RSS accessible on mobile without JavaScript`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
