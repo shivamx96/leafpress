@@ -22,6 +22,17 @@ func TestParseFrontmatter_Basic(t *testing.T) {
 	}
 }
 
+func TestParseFrontmatterUTF8BOM(t *testing.T) {
+	fm, body, err := ParseFrontmatter("\uFEFF---\r\npublish: true\r\n---\r\nBody\uFEFF")
+	if err != nil || fm.Publish == nil || !*fm.Publish || body != "Body\uFEFF" {
+		t.Fatalf("frontmatter = %+v, body = %q, err = %v", fm, body, err)
+	}
+	_, body, err = ParseFrontmatter("\uFEFF# Heading")
+	if err != nil || body != "# Heading" {
+		t.Fatalf("plain Markdown = %q, err = %v", body, err)
+	}
+}
+
 func TestParseFrontmatter_NoFrontmatter(t *testing.T) {
 	input := "Just regular content."
 	fm, body, err := ParseFrontmatter(input)
