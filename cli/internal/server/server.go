@@ -397,27 +397,7 @@ func (s *Server) watchFiles() {
 			timerC = timer.C
 
 		case <-timerC:
-			paths := make([]string, 0, len(pending))
-			for path := range pending {
-				paths = append(paths, path)
-			}
-			sort.Strings(paths)
-			// A rename rescans the garden. Include any pending config
-			// change in that rebuild and skip redundant destination events.
-			for _, path := range paths {
-				if pending[path] == build.ChangeRename {
-					configPath := filepath.Join(cwd, "leafpress.json")
-					if _, changed := pending[configPath]; changed {
-						path = configPath
-					}
-					paths = []string{path}
-					break
-				}
-			}
-			for _, path := range paths {
-				s.rebuildIncremental(path, pending[path])
-			}
-			clear(pending)
+			s.rebuildPending(cwd, pending)
 			timerC = nil
 
 		case err, ok := <-s.watcher.Errors:
@@ -427,6 +407,33 @@ func (s *Server) watchFiles() {
 			log.Printf("Watcher error: %v", err)
 		}
 	}
+}
+
+func (s *Server) rebuildPending(cwd string, pending map[string]build.ChangeType) {
+	paths := make([]string, 0, len(pending))
+	for path := range pending {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		if pending[path] == build.ChangeRename {
+			// The full scan includes all changes. Reload config too if needed.
+			configPath := filepath.Join(cwd, "leafpress.json")
+			if _, changed := pending[configPath]; changed {
+				path = configPath
+			}
+			// On failure keep the batch for the next edit. The old state
+			// still contains the source path and cannot be updated piecemeal.
+			if s.rebuildIncremental(path, pending[path]) {
+				clear(pending)
+			}
+			return
+		}
+	}
+	for _, path := range paths {
+		s.rebuildIncremental(path, pending[path])
+	}
+	clear(pending)
 }
 
 func mergeChangeType(previous, next build.ChangeType) build.ChangeType {
@@ -442,7 +449,7 @@ func mergeChangeType(previous, next build.ChangeType) build.ChangeType {
 	return build.ChangeModify
 }
 
-func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeType) {
+func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeType) bool {
 	s.rebuildMu.Lock()
 	defer s.rebuildMu.Unlock()
 
@@ -463,7 +470,7 @@ func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeT
 	stats, err := s.builder.RebuildIncremental(changedPath, changeType)
 	if err != nil {
 		fmt.Printf("Build error: %v\n", err)
-		return
+		return false
 	}
 
 	elapsed := time.Since(start)
@@ -484,6 +491,7 @@ func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeT
 			fmt.Printf("Notified %d browser(s) to reload\n", clientCount)
 		}
 	}
+	return true
 }
 
 // displayURL renders the address a browser should open. A wildcard bind has

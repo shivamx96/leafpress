@@ -12,6 +12,48 @@ import (
 	"github.com/shivamx96/leafpress/core/config"
 )
 
+func TestRenameRetriesAfterAnotherNoteIsRepaired(t *testing.T) {
+	t.Chdir(t.TempDir())
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPath, newPath := filepath.Join(root, "zulu.md"), filepath.Join(root, "alpha.md")
+	other := filepath.Join(root, "other.md")
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(oldPath, "Moving note")
+	write(other, "Original")
+	cfg := config.Default()
+	builder := build.New(cfg, build.Options{Offline: true})
+	if _, err := builder.Build(); err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, builder, Options{})
+	write(other, "---\ntitle: [\n---\nBroken")
+	if err := os.Rename(oldPath, newPath); err != nil {
+		t.Fatal(err)
+	}
+	pending := map[string]build.ChangeType{oldPath: build.ChangeRename, newPath: build.ChangeCreate}
+	s.rebuildPending(root, pending)
+	if _, err := os.Stat("_site/zulu/index.html"); err != nil {
+		t.Fatalf("failed rebuild lost the last good output: %v", err)
+	}
+	write(other, "Fixed")
+	pending[other] = build.ChangeModify
+	s.rebuildPending(root, pending)
+	if _, err := os.Stat("_site/alpha/index.html"); err != nil {
+		t.Fatalf("repair did not publish renamed note: %v", err)
+	}
+	if _, err := os.Stat("_site/zulu/index.html"); !os.IsNotExist(err) || len(pending) != 0 {
+		t.Fatalf("stale path or pending events after repair: stat=%v pending=%v", err, pending)
+	}
+}
+
 func TestWatcherRenamesNote(t *testing.T) {
 	t.Chdir(t.TempDir())
 	root, err := os.Getwd()
