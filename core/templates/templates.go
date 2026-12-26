@@ -1919,6 +1919,7 @@ const baseTemplate = `<!DOCTYPE html>
         var toggleBtn = document.querySelector('.lp-search-toggle');
         var backdrop = overlay.querySelector('.lp-search-backdrop');
         var searchIndex = null;
+        var loadingIndex = false;
         var selectedIndex = -1;
 
         function openSearch() {
@@ -1936,10 +1937,24 @@ const baseTemplate = `<!DOCTYPE html>
             if (overlay.classList.contains('lp-search-overlay--open')) input.focus();
           }, 200);
 
-          if (!searchIndex) {
+          if (!searchIndex && !loadingIndex) {
+            loadingIndex = true;
             fetch(LP_BASE_PATH + '/search-index.json')
-              .then(function(r) { return r.json(); })
-              .then(function(data) { searchIndex = data; });
+              .then(function(r) {
+                if (!r.ok) throw new Error('Search index unavailable');
+                return r.json();
+              })
+              .then(function(data) {
+                searchIndex = data || [];
+                // The reader may have typed or reopened search during the fetch.
+                if (overlay.classList.contains('lp-search-overlay--open')) search(input.value);
+              })
+              .catch(function() {
+                if (overlay.classList.contains('lp-search-overlay--open')) {
+                  results.textContent = 'Search is unavailable. Reopen search to retry.';
+                }
+              })
+              .finally(function() { loadingIndex = false; });
           }
         }
 
@@ -1950,6 +1965,8 @@ const baseTemplate = `<!DOCTYPE html>
         }
 
         function search(query) {
+          // Preserve the retry message after a failed load.
+          if (!searchIndex && !loadingIndex) return;
           if (!searchIndex || !query.trim()) {
             results.textContent = '';
             selectedIndex = -1;
