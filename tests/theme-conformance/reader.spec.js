@@ -38,3 +38,73 @@ test("search retries a failed index request on reopen", async ({ page }) => {
   await page.locator(".lp-search-input").fill("callout");
   await expect(page.locator(".lp-search-result").first()).toBeVisible();
 });
+
+test("search cycles focus through live results and restores the shortcut source", async ({ page }) => {
+  await page.goto("/classic-base-base/notes/components/");
+  const source = page.locator("#lists-and-tasks .lp-heading-anchor");
+  await source.focus();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  const input = dialog.getByRole("textbox", { name: "Search pages" });
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(input).toBeFocused();
+  await input.fill("note");
+  const links = dialog.getByRole("link");
+  await expect(links.first()).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(links.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  // A click on non-interactive content can leave no active control.
+  await input.evaluate(el => el.blur());
+  await page.keyboard.press("Shift+Tab");
+  await expect(links.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(source).toBeFocused();
+  await expect(dialog).toBeHidden();
+});
+
+test("search restores focus to the Everything summary when its menu closes", async ({ page }) => {
+  await page.goto("/classic-everything/notes/components/");
+  const picker = page.locator(".lp-section-picker");
+  const summary = picker.locator("summary");
+  await summary.click();
+  const source = picker.getByRole("link").first();
+  await source.focus();
+  await expect(source).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".lp-search-input")).toBeFocused();
+  await expect(picker).not.toHaveAttribute("open");
+  await page.keyboard.press("Escape");
+  await expect(summary).toBeFocused();
+});
+
+test("mobile dialogs keep focus and return to a visible navigation control", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/classic-base-base/notes/components/");
+  const search = page.locator(".lp-search-toggle");
+  await search.click();
+  const close = page.locator(".lp-search-close");
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".lp-search-input")).toBeFocused();
+  await close.click();
+  await expect(search).toBeFocused();
+
+  const menu = page.locator(".lp-nav-menu-toggle");
+  await menu.click();
+  await page.locator(".lp-graph-toggle").click();
+  await expect(page.locator(".lp-graph-close")).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.locator(".lp-graph-close")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+});

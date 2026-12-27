@@ -34,6 +34,11 @@ Everything you need to build a digital garden, nothing you don't.
 
 **Graph View** — Visualize connections between your notes. Interactive, zoomable.
 
+Press Ctrl+K or ⌘K to open search. In search and graph view, Tab and
+Shift+Tab cycle through the dialog controls. Escape closes the dialog
+and returns focus to the control you used to open it. If that control
+is inside a menu that has closed, focus returns to the menu button.
+
 **Link Previews** — Hover over any wiki-link to preview the target page.
 
 ## Media
