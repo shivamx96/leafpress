@@ -2132,3 +2132,11 @@ func TestBridgeWikiLinkRetainsPublishedSpelling(t *testing.T) {
 		t.Fatal("wiki-link lost the published spelling or the custom label")
 	}
 }
+
+func TestDisabledWikiLinksHaveNoRelationships(t *testing.T) {
+	out := runJSON(t, `{"config":{"features":{"wikilinks":false,"backlinks":true,"graph":true}},
+ "content":{"pages":[{"slug":"a","markdown":"[[b]]"},{"slug":"b","markdown":"Target"}]}}`)
+	if !strings.Contains(pageHTML(t, out, "a"), "[[b]]") || strings.Contains(pageHTML(t, out, "b"), `class="lp-backlink"`) || strings.Contains(artifact(t, out, "graph.json").Content, `"source"`) {
+		t.Fatal("literal wiki-links must not contribute edges or backlinks")
+	}
+}

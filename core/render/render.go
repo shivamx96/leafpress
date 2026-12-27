@@ -277,11 +277,7 @@ func Render(in *Input) (*Output, error) {
 	for i, ip := range in.Content.Pages {
 		resolver.AddAlias(ip.Title, pages[i])
 	}
-	if cfg.Features.Backlinks {
-		content.BuildBacklinks(pages, resolver)
-	} else {
-		content.PopulateOutLinks(pages)
-	}
+	sitegen.BuildPageLinks(pages, resolver, cfg.Features)
 	renderer := content.NewRenderer(resolver, cfg.Features.Wikilinks, basePath)
 	renderer.SetPlainBrokenLinks(true)
 	// Raw HTML in author markdown renders as visibly escaped text; this

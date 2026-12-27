@@ -155,8 +155,8 @@ Gradients work too:
 | `graph` | `true` | Show interactive graph visualization |
 | `toc` | `true` | Show table of contents on pages |
 | `search` | `true` | Enable the full-text search UI (⌘K). The page index used by search and link previews is always generated |
-| `wikilinks` | `true` | Enable wiki-link processing |
-| `backlinks` | `true` | Show backlinks section on pages |
+| `wikilinks` | `true` | Resolve wiki-links and use them for graph connections and backlinks. When disabled, wiki-links stay literal. |
+| `backlinks` | `true` | Show backlinks on pages. Hiding backlinks keeps wiki-links and graph connections active. |
 | `rss` | `true` | Generate RSS feeds and show the feed icon in nav (requires `site.baseURL`). Writes the global `feed.xml` plus one feed per section and per tag; see [RSS feeds](#rss-feeds). |
 | `sharing` | `false` | Show inline native-share (when supported) and copy-link buttons on pages |
 

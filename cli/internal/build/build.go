@@ -308,11 +308,7 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 
 	// Build backlinks (if enabled)
 	t0 = time.Now()
-	if b.cfg.Features.Backlinks {
-		content.BuildBacklinks(pages, b.linkResolver)
-	} else {
-		content.PopulateOutLinks(pages)
-	}
+	sitegen.BuildPageLinks(pages, b.linkResolver, b.cfg.Features)
 	b.logTiming("backlinks", time.Since(t0))
 
 	// Extract basePath early for use in rendering
@@ -1040,11 +1036,7 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 
 	// Rebuild backlinks with updated page set and fresh resolver
 	t0 = time.Now()
-	if b.cfg.Features.Backlinks {
-		content.BuildBacklinks(b.pages, b.linkResolver)
-	} else {
-		content.PopulateOutLinks(b.pages)
-	}
+	sitegen.BuildPageLinks(b.pages, b.linkResolver, b.cfg.Features)
 	b.logTiming("backlinks", time.Since(t0))
 
 	// Backlinks are rendered on target pages. Include every page whose
@@ -1152,11 +1144,7 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 
 	// Update resolver and rebuild backlinks
 	b.linkResolver = content.NewLinkResolver(b.pages)
-	if b.cfg.Features.Backlinks {
-		content.BuildBacklinks(b.pages, b.linkResolver)
-	} else {
-		content.PopulateOutLinks(b.pages)
-	}
+	sitegen.BuildPageLinks(b.pages, b.linkResolver, b.cfg.Features)
 
 	// Removing a page can break any title/slug alias and changes automatic
 	// navigation. Re-render all remaining pages with the new resolver.
