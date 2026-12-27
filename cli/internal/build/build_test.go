@@ -1244,3 +1244,21 @@ func TestFormattedTextInSearchAndDescription(t *testing.T) {
 	assertFileContains(t, "_site/search-index.json", "foobarbaz and H2O.")
 	assertFileContains(t, "_site/note/index.html", `name="description" content="foobarbaz and H2O."`)
 }
+
+func TestMermaidSearchAndTime(t *testing.T) {
+	newTestProject(t)
+	md := "Intro.\n\n```mermaid\ngraph TD\n" + strings.Repeat("Needle --> Example\n", 160) + "```\n\nAfter."
+	if err := os.WriteFile("note.md", []byte(md), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org"
+	if _, err := New(cfg, Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "Needle", "1 min read", `name="description" content="Intro. After."`)
+	for _, file := range []string{"_site/search-index.json", "_site/feed.xml"} {
+		assertFileNotContains(t, file, "Needle")
+		assertFileContains(t, file, "Intro. After.")
+	}
+}
