@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 var outputTagNameRegex = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
@@ -45,6 +47,12 @@ func ValidateSlug(slug string) error {
 	return nil
 }
 
+// Compare canonical equivalents on every platform, including filesystems
+// where both spellings can coexist. Keep the original slug for publication.
+func routeKey(route string) string {
+	return norm.NFC.String(strings.ToLower(norm.NFC.String(route)))
+}
+
 // ValidateOutputRoutes rejects page sets whose generated HTML would claim the
 // same URL more than once. Besides duplicate page slugs, this accounts for
 // section indexes synthesized for directories and tag pages synthesized from
@@ -58,7 +66,7 @@ func ValidateOutputRoutes(pages []*Page) error {
 		if err := ValidateSlug(route); err != nil {
 			return fmt.Errorf("%s has invalid output route %q: %w", owner, route, err)
 		}
-		key := strings.ToLower(route)
+		key := routeKey(route)
 		if previous, exists := claims[key]; exists && previous != owner {
 			return fmt.Errorf("output route %q is claimed by both %s and %s", displayRoute(route), previous, owner)
 		}
@@ -112,7 +120,7 @@ func ValidateOutputRoutes(pages []*Page) error {
 		}
 		if page.IsIndex {
 			indexBySection[page.Slug] = true
-			sections[strings.ToLower(page.Slug)] = true
+			sections[routeKey(page.Slug)] = true
 		}
 	}
 
@@ -127,7 +135,7 @@ func ValidateOutputRoutes(pages []*Page) error {
 					return err
 				}
 			}
-			sections[strings.ToLower(section)] = true
+			sections[routeKey(section)] = true
 		}
 	}
 
@@ -151,7 +159,7 @@ func ValidateOutputRoutes(pages []*Page) error {
 			if err := claim(path.Join("tags", tag), fmt.Sprintf("generated tag %q", tag)); err != nil {
 				return err
 			}
-			tags[tag] = true
+			tags[routeKey(tag)] = true
 		}
 	}
 

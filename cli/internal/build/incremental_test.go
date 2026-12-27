@@ -542,3 +542,38 @@ func TestIncrementalWarningsTrackLinksAfterEditAndDelete(t *testing.T) {
 	}
 	check(source, ChangeModify, 0)
 }
+
+func TestNativeCanonicalSlugCollisionPreservesPublishedSite(t *testing.T) {
+	newTestProject(t)
+	const slug = "e\u0301clair"
+	if err := os.WriteFile("first.md", []byte("---\nslug: "+slug+"\n---\nOriginal"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	b := New(config.Default(), Options{Offline: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	search := "_site/search-index.json"
+	assertFileContains(t, search, "/"+slug+"/")
+	published := filepath.Join("_site", slug, "index.html")
+	if err := os.WriteFile("second.md", []byte("---\nslug: \u00e9clair\n---\nDuplicate"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "first.md") || !strings.Contains(err.Error(), "second.md") {
+			t.Fatalf("expected a route error naming both notes, got %v", err)
+		}
+		assertFileContains(t, published, "Original")
+		assertFileNotContains(t, published, "Duplicate")
+		assertFileContains(t, search, "/"+slug+"/")
+		assertFileNotContains(t, search, "Duplicate", "/\u00e9clair/")
+		if b.pagesByPath["second.md"] != nil {
+			t.Fatal("failed build changed the page cache")
+		}
+	}
+	_, err := b.RebuildIncremental("second.md", ChangeCreate)
+	check(err)
+	_, err = b.Build()
+	check(err)
+}
