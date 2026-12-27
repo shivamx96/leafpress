@@ -96,7 +96,12 @@ All fields are optional:
 - `growth` — Note maturity: `seedling`, `budding`, or `evergreen`
 - `toc` — Override global TOC setting: `true` or `false`
 - `description` — SEO meta description (auto-generated from content if omitted)
-- `image` — OG image path for social sharing
+- `image` — Social preview image for this page. Use a local path such as
+  `/static/images/cover.jpg` or a full HTTP or HTTPS URL without credentials.
+  Leafpress adds the configured base URL to local paths only. Omit this
+  field to use the local image configured in `site.image`. Start local paths
+  with `/` when a filename contains a colon and encode a literal `%` as
+  `%25`, for example `/static/images/100%25.jpg`.
 - `publish` — Set `true` to opt in when `build.publish` is `"explicit"`; `false` always excludes the note, even with `--drafts`. Applies to index notes too.
 - `draft` — Set `true` to exclude from build
 - `readingTime` — Override calculated reading time (minutes)

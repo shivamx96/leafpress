@@ -3,6 +3,7 @@ package content
 import (
 	"bufio"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -132,6 +133,10 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
 	}
 
+	if err := ValidatePageImage(fm.Image); err != nil {
+		return nil, "", fmt.Errorf("image: %w", err)
+	}
+
 	// Validate growth value
 	if fm.Growth != "" && fm.Growth != "seedling" && fm.Growth != "budding" && fm.Growth != "evergreen" {
 		return nil, "", fmt.Errorf("invalid growth value: %s (must be seedling, budding, or evergreen)", fm.Growth)
@@ -151,6 +156,29 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	body = strings.TrimLeft(body, "\n")
 
 	return fm, body, nil
+}
+
+// ValidatePageImage accepts a local path or an absolute HTTP(S) URL.
+// Site-wide images have a separate, local-only contract.
+func ValidatePageImage(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("invalid image URL (for local paths, start with / and encode literal %% as %%25)")
+	}
+	if strings.TrimSpace(raw) != raw || strings.ContainsAny(raw, "\"<>\\\r\n\t") || strings.HasPrefix(raw, "//") {
+		return fmt.Errorf("expected a local path or an absolute HTTP(S) URL")
+	}
+	if u.IsAbs() {
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+			return fmt.Errorf("expected an absolute HTTP(S) URL with a host and no user information")
+		}
+	} else if u.Path == "" {
+		return fmt.Errorf("expected a non-empty image path")
+	}
+	return nil
 }
 
 // ParseDate parses the date string from frontmatter

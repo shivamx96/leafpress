@@ -178,3 +178,33 @@ func TestBaseURLTrailingSlash(t *testing.T) {
 		}
 	}
 }
+
+func TestPageImageURLs(t *testing.T) {
+	for _, tc := range []struct{ image, want string }{
+		{"https://cdn.example.org/a%20b.jpg?w=80&v=2", "https://cdn.example.org/a%20b.jpg?w=80&amp;v=2"},
+		{"HTTP://cdn.example.org/a.jpg", "HTTP://cdn.example.org/a.jpg"},
+		{"images/a.jpg", "https://example.org/repo/images/a.jpg"},
+		{"/images/a.jpg", "https://example.org/repo/images/a.jpg"},
+		{"/images/100%25.jpg", "https://example.org/repo/images/100%25.jpg"},
+		{"/10:30.png", "https://example.org/repo/10:30.png"},
+	} {
+		out := runJSON(t, `{"config":{"site":{"baseURL":"https://example.org/repo/","image":"/fallback.jpg"}},
+   "content":{"pages":[{"slug":"note","image":"`+tc.image+`"}]}}`)
+		assertSocial(t, pageHTML(t, out, "note"), tc.want)
+	}
+	for _, value := range []string{"//cdn.org/a", "ftp://cdn.org/a", "data:image/png,abc", "https:///x", "https://user@cdn.org/a", "#fragment", " http://example.org/a", `\bad`} {
+		_, err := Render(&Input{Content: Content{Pages: []InputPage{{Slug: "note", Image: value}}}})
+		if err == nil || !strings.Contains(err.Error(), "pages[0].image") {
+			t.Errorf("image %q: %v", value, err)
+		}
+	}
+}
+
+func TestPageImagePathDiagnostics(t *testing.T) {
+	for _, value := range []string{"/static/100% cover.jpg", "2024-01-01 10:30.png"} {
+		_, err := Render(&Input{Content: Content{Pages: []InputPage{{Slug: "note", Image: value}}}})
+		if err == nil || !strings.Contains(err.Error(), "pages[0].image") || !strings.Contains(err.Error(), "start with /") || !strings.Contains(err.Error(), "%25") {
+			t.Errorf("unhelpful diagnostic for %q: %v", value, err)
+		}
+	}
+}

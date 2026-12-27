@@ -850,6 +850,9 @@ func buildPages(in []InputPage) ([]*content.Page, error) {
 			return nil, inputErrorf("pages[%d].growth must be one of seedling, budding, evergreen; got %q", i, ip.Growth)
 		}
 
+		if err := content.ValidatePageImage(ip.Image); err != nil {
+			return nil, inputErrorf("pages[%d].image: %v", i, err)
+		}
 		created, err := parseTime(ip.CreatedAt)
 		if err != nil {
 			return nil, inputErrorf("pages[%d].createdAt: %v", i, err)
