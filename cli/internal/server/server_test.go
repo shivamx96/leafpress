@@ -117,3 +117,35 @@ func TestAddWatchDirsIncludesNestedDirectories(t *testing.T) {
 		t.Errorf("watch list includes output directory: %v", watched)
 	}
 }
+
+func TestPreviewResolvesDottedDirectoriesBeforeFlatPages(t *testing.T) {
+	parent := t.TempDir()
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org/repo"
+	for name, body := range map[string]string{
+		"v1.0/index.html":    "<body>Version one</body>",
+		"v1.0.html":          "shadowed",
+		"guide.html":         "flat guide",
+		"v1.0/demo.mp4":      "0123456789",
+		"empty.dir/file.txt": "directory without an index",
+		"404.html":           "missing page",
+	} {
+		writePreviewFile(t, filepath.Join(parent, cfg.Build.OutputDir, name), body)
+	}
+	handler := New(cfg, nil, Options{}).handleStatic(parent)
+	for _, path := range []string{"/v1.0/", "/v1.0", "/v1.0/index.html", "/repo/v1.0/"} {
+		checkPreview(t, handler, path, 200, "Version one")
+	}
+	checkPreview(t, handler, "/v1.0/", 200, "/_lr")
+	checkPreview(t, handler, "/guide", 200, "flat guide")
+	checkPreview(t, handler, "/empty.dir/", 404, "missing page")
+	checkPreview(t, handler, "/v2.0/", 404, "missing page")
+
+	req := httptest.NewRequest(http.MethodGet, "/repo/v1.0/demo.mp4", nil)
+	req.Header.Set("Range", "bytes=2-5")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent || rec.Body.String() != "2345" {
+		t.Errorf("media range returned %d %q", rec.Code, rec.Body.String())
+	}
+}

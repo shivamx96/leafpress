@@ -54,7 +54,8 @@ preview to change the listening port.
 If `site.baseURL` includes a path such as `https://example.org/repo/`,
 preview serves the site at `/repo/` on your local server. Generated links
 and stylesheets use that path. Root-relative Markdown links such as
-`/other/` also work.
+`/other/` also work. A page with a dotted slug like `v1.0` is available
+at both `/v1.0/` and `/v1.0`.
 
 Renaming a Markdown note triggers a full preview rebuild so that the old
 URL and search entry disappear together.
