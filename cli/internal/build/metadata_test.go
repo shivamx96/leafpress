@@ -55,6 +55,7 @@ func TestNativeInvalidMetadata(t *testing.T) {
 		{"note.md", "readingTime", "0"},
 		{"note.md", "readingTime", "-1"},
 		{"note.md", "readingTime", "1.5"},
+		{"_index.md", "sort", "popularity"},
 	} {
 		t.Run(tc.field+"="+tc.value, func(t *testing.T) {
 			newTestProject(t)
