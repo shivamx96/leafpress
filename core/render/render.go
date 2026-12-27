@@ -277,7 +277,6 @@ func Render(in *Input) (*Output, error) {
 	for i, ip := range in.Content.Pages {
 		resolver.AddAlias(ip.Title, pages[i])
 	}
-	sitegen.BuildPageLinks(pages, resolver, cfg.Features)
 	renderer := content.NewRendererWithOptions(resolver, content.RendererOptions{
 		BasePath: basePath, Wikilinks: cfg.Features.Wikilinks, Subscript: cfg.Features.Subscript,
 	})
@@ -285,9 +284,10 @@ func Render(in *Input) (*Output, error) {
 	// Raw HTML in author markdown renders as visibly escaped text; this
 	// bridge serves multi-tenant user content to third parties.
 	renderer.SetEscapeRawHTML(true)
+	sitegen.PreparePageLinks(pages, resolver, cfg.Features, renderer)
 
 	for _, p := range pages {
-		rendered, warns := renderer.Render(p.RawContent)
+		rendered, warns := renderer.RenderPage(p)
 		p.HTMLContent = rendered
 		p.UpdateReadingTime()
 		// Pin the auto-generated SEO description to an escaped value.

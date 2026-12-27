@@ -146,6 +146,16 @@ func (r *Renderer) SetEscapeRawHTML(escape bool) {
 
 // Render converts markdown to HTML, processing wiki-links
 func (r *Renderer) Render(content string) (string, []string) {
+	return r.render(content, nil)
+}
+
+// RenderPage resolves same-page fragments without sharing mutable state
+// between concurrent renders.
+func (r *Renderer) RenderPage(page *Page) (string, []string) {
+	return r.render(page.RawContent, page)
+}
+
+func (r *Renderer) render(content string, current *Page) (string, []string) {
 	var warnings []string
 
 	md := r.md
@@ -177,7 +187,7 @@ func (r *Renderer) Render(content string) (string, []string) {
 		markCitations(document, source)
 	}
 	if r.options.Wikilinks {
-		warnings = append(warnings, wikiLinkWarnings(document, r.resolver)...)
+		warnings = append(warnings, resolveWikiLinks(document, r.resolver, current)...)
 	}
 	if err := md.Renderer().Render(buf, source, document); err != nil {
 		warnings = append(warnings, "markdown conversion error: "+err.Error())
@@ -753,7 +763,7 @@ func (r *Renderer) RenderPages(pages []*Page) []string {
 		go func() {
 			defer wg.Done()
 			for page := range pageChan {
-				html, warnings := r.Render(page.RawContent)
+				html, warnings := r.RenderPage(page)
 				page.HTMLContent = html
 
 				page.UpdateReadingTime()

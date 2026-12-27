@@ -11,6 +11,8 @@ toc: false
 
 A useful garden is a network rather than a folder of isolated pages.
 
+See [[notes/components#Lists and tasks|the task list]] or [[#Links & backlinks|jump to backlinks]].
+
 ## Links & backlinks
 
 Browse the [[notes|field notes]] section.

@@ -27,6 +27,7 @@ func TestExtractInlineTagsIgnoresProtectedAndAmbiguousHashes(t *testing.T) {
 		"https://example.com/#fragment",
 		"[linked #label](https://example.com/)",
 		"[[note|#wiki-label]]",
+		"[[#Details]] [[note#Heading|see #here]]",
 		`<span data-tag="#attribute">text</span>`,
 		"#nested/tag",
 	}, "\n\n")

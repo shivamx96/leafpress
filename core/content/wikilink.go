@@ -3,6 +3,7 @@ package content
 import (
 	"bytes"
 	"html"
+	"net/url"
 	"path"
 	"sort"
 	"strings"
@@ -24,7 +25,8 @@ type WikiLink struct {
 
 type wikiLinkNode struct {
 	ast.BaseInline
-	Link WikiLink
+	Link     WikiLink
+	resolved ResolveResult
 }
 
 var kindWikiLink = ast.NewNodeKind("WikiLink")
@@ -105,7 +107,7 @@ func (r *wikiLinkHTMLRenderer) renderWikiLink(
 		_, _ = w.Write(label)
 		return ast.WalkSkipChildren, nil
 	}
-	resolved := r.resolver.Resolve(link.Target)
+	resolved := node.(*wikiLinkNode).resolved
 	if resolved.Broken {
 		if r.plainBrokenLinks {
 			_, _ = w.Write(label)
@@ -117,7 +119,14 @@ func (r *wikiLinkHTMLRenderer) renderWikiLink(
 		return ast.WalkSkipChildren, nil
 	}
 	_, _ = w.WriteString(`<a class="lp-wikilink" href="`)
-	_, _ = w.Write(util.EscapeHTML([]byte(r.basePath + resolved.Page.Permalink)))
+	href := r.basePath + resolved.Page.Permalink
+	if resolved.Fragment != "" {
+		if strings.HasPrefix(link.Target, "#") {
+			href = ""
+		}
+		href += "#" + (&url.URL{Fragment: resolved.Fragment}).EscapedFragment()
+	}
+	_, _ = w.Write(util.EscapeHTML([]byte(href)))
 	_, _ = w.WriteString(`">`)
 	_, _ = w.Write(label)
 	_, _ = w.WriteString(`</a>`)
@@ -159,7 +168,7 @@ func ExtractWikiLinks(content string) []WikiLink {
 	return links
 }
 
-func wikiLinkWarnings(document ast.Node, resolver *LinkResolver) []string {
+func resolveWikiLinks(document ast.Node, resolver *LinkResolver, current *Page) []string {
 	if resolver == nil {
 		return nil
 	}
@@ -168,8 +177,10 @@ func wikiLinkWarnings(document ast.Node, resolver *LinkResolver) []string {
 		if !entering || node.Kind() != kindWikiLink {
 			return ast.WalkContinue, nil
 		}
-		link := node.(*wikiLinkNode).Link
-		resolved := resolver.Resolve(link.Target)
+		n := node.(*wikiLinkNode)
+		link := n.Link
+		resolved := resolver.resolveFrom(link.Target, current)
+		n.resolved = resolved
 		switch {
 		case resolved.Broken:
 			warnings = append(warnings, "broken link: [["+link.Target+"]]")
@@ -183,10 +194,11 @@ func wikiLinkWarnings(document ast.Node, resolver *LinkResolver) []string {
 
 // LinkResolver resolves wiki-links to actual pages
 type LinkResolver struct {
-	pages    []*Page
-	slugMap  map[string]*Page   // Exact slug -> page
-	nameMap  map[string][]*Page // Filename -> pages (may have duplicates)
-	aliasMap map[string]*Page   // Normalized alias (e.g. page title) -> page
+	headings  map[*Page]map[string]string
+	referring map[*Page][]*Page
+	slugMap   map[string]*Page   // Exact slug -> page
+	nameMap   map[string][]*Page // Filename -> pages (may have duplicates)
+	aliasMap  map[string]*Page   // Normalized alias (e.g. page title) -> page
 }
 
 // Title aliases use the same Unicode and case rules as slugs, plus
@@ -198,7 +210,6 @@ func normalizeAlias(name string) string {
 // NewLinkResolver creates a new link resolver
 func NewLinkResolver(pages []*Page) *LinkResolver {
 	resolver := &LinkResolver{
-		pages:    pages,
 		slugMap:  make(map[string]*Page, len(pages)),     // Pre-size to avoid rehashing
 		nameMap:  make(map[string][]*Page, len(pages)/2), // Estimate ~2 pages per name on average
 		aliasMap: make(map[string]*Page),
@@ -262,12 +273,17 @@ func NewLinkResolver(pages []*Page) *LinkResolver {
 // ResolveResult represents the result of resolving a wiki-link
 type ResolveResult struct {
 	Page      *Page
+	Fragment  string // Exact ID in the destination HTML, without the leading hash.
 	Ambiguous bool
 	Broken    bool
 }
 
 // Resolve resolves a wiki-link target to a page
 func (r *LinkResolver) Resolve(target string) ResolveResult {
+	return r.resolveFrom(target, nil)
+}
+
+func (r *LinkResolver) resolvePage(target string) ResolveResult {
 	targetKey := routeKey(target)
 
 	// 1. Exact slug match
@@ -336,11 +352,15 @@ func BuildBacklinks(pages []*Page, resolver ...*LinkResolver) {
 		r = NewLinkResolver(pages)
 	}
 
+	PopulateOutLinks(pages)
+	r.buildBacklinks(pages)
+}
+
+func (r *LinkResolver) buildBacklinks(pages []*Page) {
 	// Clear existing backlinks to avoid duplicates on rebuild.
 	for _, page := range pages {
 		page.Backlinks = nil
 	}
-	PopulateOutLinks(pages)
 
 	// Track which pages have already been added as backlinks to avoid duplicates
 	backlinkSeen := make(map[*Page]map[*Page]bool)

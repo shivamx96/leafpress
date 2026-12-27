@@ -2274,7 +2274,8 @@ const baseTemplate = `<!DOCTYPE html>
 
         // Attach to all wikilinks and backlinks
         document.querySelectorAll('.lp-wikilink, .lp-backlink').forEach(function(link) {
-          var url = link.getAttribute('href');
+          var url = (link.getAttribute('href') || '').split('#')[0];
+          if (!url) return;
 
           link.addEventListener('mouseenter', function() {
             if (sections[url]) {

@@ -8,6 +8,18 @@ import (
 // BuildPageLinks keeps graph and backlink relationships in sync with the
 // wiki-links rendered on each page, including pages reused in preview.
 func BuildPageLinks(pages []*content.Page, resolver *content.LinkResolver, features config.Features) {
+	if resolver == nil {
+		resolver = content.NewLinkResolver(pages)
+	}
+	renderer := content.NewRendererWithOptions(resolver, content.RendererOptions{
+		Wikilinks: features.Wikilinks, Subscript: features.Subscript,
+	})
+	PreparePageLinks(pages, resolver, features, renderer)
+}
+
+// PreparePageLinks indexes the actual headings emitted in the caller's
+// rendering mode before computing any page relationships.
+func PreparePageLinks(pages []*content.Page, resolver *content.LinkResolver, features config.Features, renderer *content.Renderer) {
 	for _, p := range pages {
 		p.SectionPreviews = nil
 		p.Backlinks = nil
@@ -16,14 +28,9 @@ func BuildPageLinks(pages []*content.Page, resolver *content.LinkResolver, featu
 	if !features.Wikilinks {
 		return
 	}
-	if resolver == nil {
-		resolver = content.NewLinkResolver(pages)
-	}
-	if features.Backlinks {
-		content.BuildBacklinks(pages, resolver)
-	} else {
-		content.PopulateOutLinks(pages)
-	}
+	renderer.IndexPageLinks(pages, features.Backlinks, func(page *content.Page) []content.Heading {
+		return pageHeadings(renderer, page, features.TOC)
+	})
 	// Section homes are absent from search-index.json. Keep only the
 	// sections linked on each page, including reverse links. Their escaped
 	// descriptions are ready by the time the HTML templates run.
