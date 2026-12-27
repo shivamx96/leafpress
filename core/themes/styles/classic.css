@@ -1385,6 +1385,11 @@ html.lp-no-js .lp-nav .lp-nav-tools {
     content: none;
   }
 
+  .lp-content table {
+    display: block;
+    overflow-x: auto;
+  }
+
   .lp-content pre {
     padding: 0.75rem;
     border-radius: 0;

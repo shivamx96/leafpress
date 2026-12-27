@@ -116,6 +116,17 @@ and numbers. Repeated headings get unique suffixes. A heading made entirely
 of punctuation or emoji uses `heading` as its starting ID. On pages with
 the table of contents hidden, existing heading IDs still work as bookmarks.
 
+### Tables
+
+Use pipes to separate columns in Markdown tables. On narrow screens, scroll
+a wide table sideways to read the remaining columns without moving the page.
+
+```markdown
+| Note | Status |
+| --- | --- |
+| Garden plan | Draft |
+```
+
 ### Blockquote citations
 
 End a quotation with a separate paragraph starting with an em dash to
