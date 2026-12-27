@@ -156,6 +156,7 @@ func TestNativeMisplacedPublicationFlags(t *testing.T) {
 	for _, flag := range []string{
 		"draft: true\n---", "publish: false\n---",
 		"title: Weekly: review\ndraft: true\n---",
+		"description: |\n  ```\n  x\n  ```\ntitle: a: b\ndraft: true\n---",
 		"title: @home plan\npublish: false\n---",
 		"draft: true\n",
 		"draft: true\ndraft: false\n---",
