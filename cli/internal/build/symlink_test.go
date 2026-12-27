@@ -179,7 +179,7 @@ func TestBuildRejectsNonRegularStyleCSS(t *testing.T) {
 	}
 }
 
-func TestBuildThroughSymlinkedRoot(t *testing.T) {
+func TestNativeBuildThroughSymlinkedRoot(t *testing.T) {
 	root := newTestProject(t)
 	alias := filepath.Join(t.TempDir(), "shortcut")
 	linkOrSkip(t, root, alias)
@@ -199,4 +199,11 @@ func TestBuildThroughSymlinkedRoot(t *testing.T) {
 	buildSite()
 	assertFileContains(t, "_site/note/index.html", "hello")
 	assertFileContains(t, "_site/search-index.json", string(index))
+}
+
+func TestNativeRejectUndescendableGardenRoot(t *testing.T) {
+	root := newTestProject(t)
+	if dir, err := resolveGardenRoot(filepath.Join(root, "note.md")); err == nil {
+		t.Fatalf("accepted a file as the garden root: %s", dir)
+	}
 }

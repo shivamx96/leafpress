@@ -84,14 +84,32 @@ func GardenRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	info, err := os.Lstat(cwd)
-	if err != nil {
-		return "", err
+	return resolveGardenRoot(cwd)
+}
+
+func resolveGardenRoot(cwd string) (string, error) {
+	// Only return a path WalkDir can actually descend into. On Windows a
+	// junction is irregular, so EvalSymlinks alone can leave it unresolved.
+	for range 64 {
+		info, err := os.Lstat(cwd)
+		if err != nil {
+			return "", err
+		}
+		if info.IsDir() {
+			return cwd, nil
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			cwd, err = filepath.EvalSymlinks(cwd)
+		} else {
+			// Readlink also recognizes Windows junctions, whose targets
+			// are absolute. A non-link here must fail before publication.
+			cwd, err = os.Readlink(cwd)
+		}
+		if err != nil {
+			return "", err
+		}
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return filepath.EvalSymlinks(cwd)
-	}
-	return cwd, nil
+	return "", fmt.Errorf("too many links resolving garden root %q", cwd)
 }
 
 // RootDir is the same garden path used for scanning and preview events.

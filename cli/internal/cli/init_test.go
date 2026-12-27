@@ -122,7 +122,7 @@ func TestInitGardenBuildsInStrictMode(t *testing.T) {
 	}
 }
 
-func TestInitPreservesHomeThroughLinkedRoot(t *testing.T) {
+func TestNativeInitPreservesHomeThroughLinkedRoot(t *testing.T) {
 	root := t.TempDir()
 	alias := filepath.Join(t.TempDir(), "garden")
 	if err := os.Symlink(root, alias); err != nil {
