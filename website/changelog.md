@@ -4,14 +4,26 @@ date: 2026-01-06
 toc: false
 ---
 
-## Unreleased
+## v1.1.8
+*December 28, 2026*
 
+**Check your published site for notes you meant to exclude.** Earlier versions could overlook `draft` or `publish` when the frontmatter delimiters had trailing spaces or tabs. Leafpress now honors those flags. If you find an unintended note, check its [frontmatter](/guide/writing/#frontmatter), then rebuild and redeploy.
+
+- If blank lines precede frontmatter containing publication flags, Leafpress reports the file and line. Move the opening `---` to the first line.
 - **Check [frontmatter dates](/guide/writing/#obsidian-compatible-aliases) before upgrading.**
   Invalid non-empty dates and aliases now stop builds and preview, even
   without `--strict` and in notes excluded from publication. Previously,
   Leafpress could substitute the file modification time or drop the date.
   Correct the field named in the error or remove it to use the default.
   Markdown now accepts minute-precision times such as `2026-01-15 10:30`.
+- Set `readingTime` to a positive whole number of minutes or omit it for automatic calculation. For section listings, use `date`, `title` or `growth` for `sort`. Invalid values stop the build.
+- Canonical and social links work with or without a trailing slash in `site.baseURL`. Page images can use a local path or a full HTTP or HTTPS URL.
+- Everything omits the home page whether you use `index.md` or `_index.md`. Authored section pages now have [link previews, backlinks and a highlighted graph node](/guide/wiki-links/).
+- The graph skips self-links. Disabling wiki-links removes their graph connections and backlinks. You can still hide backlinks alone and keep the graph.
+- Search and excerpts keep words intact across inline formatting and omit footnote numbers and return arrows. Mermaid source stays out of search, excerpts and reading time. Gardens without searchable notes now produce an empty array in `search-index.json`.
+- Adjacent [callouts](/guide/writing/#callouts) keep their own code spans. Wiki-links and tags in titles stay literal. Put them in the body to create links and tags.
+- Standalone [YouTube URLs](/guide/writing/#youtube-embeds) preserve start times. Labeled YouTube links stay links. External Markdown links with formatted labels now open in a new tab and show an arrow.
+- The Copy button now works on plain code blocks and fences with an unrecognized language.
 
 ## v1.1.7
 *December 27, 2026*
