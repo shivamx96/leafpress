@@ -63,3 +63,11 @@ func TestRenderedTextBoundaries(t *testing.T) {
 		t.Error("word count truncated at search limit")
 	}
 }
+
+func TestMermaidReadingContent(t *testing.T) {
+	p := Page{HTMLContent: `<div>before<div class="extra mermaid"><div>labels</div><img src="hidden"></div>after<img src="shown"></div><pre>sample</pre>`}
+	p.UpdateReadingTime()
+	if got := p.PlainContent(); got != "before after sample" || p.WordCount != 3 || p.ImageCount != 1 || CountImages(p.HTMLContent) != 1 || CountWords(p.HTMLContent) != 3 {
+		t.Errorf("text %q, words %d images %d", got, p.WordCount, p.ImageCount)
+	}
+}

@@ -297,7 +297,9 @@ It auto-converts to a responsive embedded player. Links inline with other text a
 
 ### Mermaid Diagrams
 
-Fenced code blocks with `mermaid` language render as diagrams:
+Fenced code blocks with the `mermaid` language render as diagrams. Leafpress
+omits the diagram source from search, previews, feed excerpts, automatic
+descriptions and reading time.
 
 ````markdown
 ```mermaid

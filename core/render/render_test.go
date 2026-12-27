@@ -2168,3 +2168,21 @@ func TestFormattedTextInSearchAndDescription(t *testing.T) {
 		t.Error("formatted or escaped text lost from description")
 	}
 }
+
+func TestMermaidSourceOnlyInPage(t *testing.T) {
+	md := "Short intro.\n\n```mermaid\ngraph TD\n" + strings.Repeat("Needle --> Example\n", 160) + "```\n\nAfter."
+	encoded, _ := json.Marshal(md)
+	out := runJSON(t, `{"config":{"site":{"baseURL":"https://example.org"}},"content":{"pages":[{"slug":"example","markdown":`+string(encoded)+`}]}}`)
+	doc := pageHTML(t, out, "example")
+	for _, s := range []string{"Needle", `name="description" content="Short intro. After."`, "1 min read"} {
+		if !strings.Contains(doc, s) {
+			t.Errorf("page missing %q", s)
+		}
+	}
+	for _, file := range []string{"search-index.json", "feed.xml"} {
+		data := artifact(t, out, file).Content
+		if strings.Contains(data, "Needle") || !strings.Contains(data, "Short intro. After.") {
+			t.Errorf("incorrect diagram excerpt in %s", file)
+		}
+	}
+}

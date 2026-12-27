@@ -287,12 +287,7 @@ func Render(in *Input) (*Output, error) {
 	for _, p := range pages {
 		rendered, warns := renderer.Render(p.RawContent)
 		p.HTMLContent = rendered
-		p.WordCount = content.CountWords(rendered)
-		p.ImageCount = content.CountImages(rendered)
-		p.ReadingTime = content.CalculateReadingTime(p.WordCount, p.ImageCount)
-		if p.ReadingTimeOverride != nil {
-			p.ReadingTime = *p.ReadingTimeOverride
-		}
+		p.UpdateReadingTime()
 		// Pin the auto-generated SEO description to an escaped value.
 		// Page.SEODescription derives it from HTMLContent via PlainContent,
 		// which decodes HTML entities — that would resurrect quotes and
