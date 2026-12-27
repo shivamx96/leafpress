@@ -20,8 +20,11 @@ Use `leafpress --help` or
 | `leafpress update` | Downloads and verifies the latest release, then replaces the installed binary. |
 | `leafpress version` | Prints the installed version. `leafpress --version` also works. |
 
-Run `leafpress new notes/example` from the garden root. If you run it from
-a subfolder, it also checks for enclosing output markers and parent
+Run `leafpress new notes/example` from the garden root. Names keep their
+combining marks, so `leafpress new notes/हिन्दी` creates `notes/हिन्दी.md`
+with the title `हिन्दी`.
+
+If you run the command from a subfolder, it also checks for enclosing output markers and parent
 gardens with a valid `leafpress.json`.
 
 Create notes in a source folder such as `notes/`. The `new` command checks
