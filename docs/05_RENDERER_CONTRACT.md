@@ -446,7 +446,8 @@ Generated site files, each using the exact CLI filename:
   changes when feature or base-path configuration changes.
 - `graph.json` when the graph feature is enabled
 - `search-index.json` always (full-text search and hover link previews share
-  it; the `search` feature only toggles the search UI)
+  it). The `search` feature only toggles the search UI. Gardens without
+  searchable notes produce an empty JSON array (`[]`).
 - `feed.xml` when RSS is enabled, plus `<section>/feed.xml` for every
   section and `tags/<tag>/feed.xml` for every tag
 - `robots.txt`
