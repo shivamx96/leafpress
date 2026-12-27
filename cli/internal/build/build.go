@@ -28,6 +28,7 @@ import (
 
 // Options configures the build process
 type Options struct {
+	ConfigPath    string // Configuration selected for live reload. Defaults to leafpress.json.
 	IncludeDrafts bool
 	Verbose       bool
 	Strict        bool // Refuse to publish a full build with warnings.
@@ -50,6 +51,7 @@ type Builder struct {
 	cfg       *config.Config
 	opts      Options
 	rootDir   string
+	watchName string
 	outputDir string
 	templates *templates.Templates
 	initErr   error
@@ -80,11 +82,24 @@ type Builder struct {
 // boundary, exactly as the embedded renderer does in resolveConfig.
 func New(cfg *config.Config, opts Options) *Builder {
 	cwd, err := os.Getwd()
+	watchConfig := opts.ConfigPath != ""
+	if !watchConfig {
+		opts.ConfigPath = "leafpress.json"
+	}
+	if !filepath.IsAbs(opts.ConfigPath) {
+		opts.ConfigPath = filepath.Join(cwd, opts.ConfigPath)
+	}
+	opts.ConfigPath = filepath.Clean(opts.ConfigPath)
+	var watchName string
+	if watchConfig {
+		watchName = configEntryName(opts.ConfigPath)
+	}
 	sitegen.EscapeNavItems(&cfg.Navigation)
 	return &Builder{
 		cfg:       cfg,
 		opts:      opts,
 		rootDir:   cwd,
+		watchName: watchName,
 		outputDir: filepath.Join(cwd, cfg.Build.OutputDir),
 		initErr:   err,
 	}
@@ -724,10 +739,36 @@ type IncrementalStats struct {
 	FullRebuild  bool
 }
 
+// ConfigPath is the absolute path shared by the watcher and the builder.
+func (b *Builder) ConfigPath() string { return b.opts.ConfigPath }
+
 // RebuildIncremental performs an incremental rebuild based on changed file
 func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) (*IncrementalStats, error) {
 	stats := &IncrementalStats{}
 	var t0 time.Time
+
+	if !filepath.IsAbs(changedPath) {
+		changedPath = filepath.Join(b.rootDir, changedPath)
+	}
+	if b.IsConfigPath(filepath.Clean(changedPath)) {
+		// A missing config during an editor save must not reset publication
+		// rules to defaults. Keep the last successful build until it returns.
+		data, err := os.ReadFile(b.ConfigPath())
+		if err != nil {
+			return nil, fmt.Errorf("failed to reload config: %w", err)
+		}
+		cfg, err := config.Parse(data)
+		if err != nil {
+			return nil, fmt.Errorf("failed to reload config %q: %w", b.ConfigPath(), err)
+		}
+		next := New(cfg, b.opts)
+		if _, err := next.Build(); err != nil {
+			return nil, err
+		}
+		*b = *next
+		stats.FullRebuild = true
+		return stats, nil
+	}
 
 	// A rename event only gives us the old path. Rescan both sides together
 	// so a moved note can retain its slug without colliding with its old entry.
@@ -743,27 +784,6 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 	relPath, err := filepath.Rel(b.rootDir, changedPath)
 	if err != nil {
 		relPath = changedPath
-	}
-
-	// Check if it's a config change - requires full rebuild with fresh config
-	if filepath.Base(relPath) == "leafpress.json" {
-		// Reload config from disk
-		newCfg, err := config.Load("leafpress.json")
-		if err != nil {
-			return nil, fmt.Errorf("failed to reload config: %w", err)
-		}
-		oldCfg := b.cfg
-		oldOutputDir := b.outputDir
-		oldTemplates := b.templates
-		b.cfg = newCfg
-		if _, err := b.Build(); err != nil {
-			b.cfg = oldCfg
-			b.outputDir = oldOutputDir
-			b.templates = oldTemplates
-			return nil, err
-		}
-		stats.FullRebuild = true
-		return stats, nil
 	}
 
 	// Check if it's a static file (cross-platform: handle both / and \ separators)

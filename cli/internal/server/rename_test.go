@@ -39,13 +39,13 @@ func TestRenameRetriesAfterAnotherNoteIsRepaired(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := map[string]build.ChangeType{oldPath: build.ChangeRename, newPath: build.ChangeCreate}
-	s.rebuildPending(root, pending)
+	s.rebuildPending(pending)
 	if _, err := os.Stat("_site/zulu/index.html"); err != nil {
 		t.Fatalf("failed rebuild lost the last good output: %v", err)
 	}
 	write(other, "Fixed")
 	pending[other] = build.ChangeModify
-	s.rebuildPending(root, pending)
+	s.rebuildPending(pending)
 	if _, err := os.Stat("_site/alpha/index.html"); err != nil {
 		t.Fatalf("repair did not publish renamed note: %v", err)
 	}

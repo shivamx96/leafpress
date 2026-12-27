@@ -461,3 +461,44 @@ func TestGeneratedSectionTitlesKeepFolderNames(t *testing.T) {
 	assertFileContains(t, qa, `<h1 class="lp-section-title">Q&amp;A</h1>`)
 	assertFileContains(t, notes, `<h1 class="lp-section-title">Field Notes</h1>`)
 }
+
+func TestIncrementalReloadUsesSelectedConfig(t *testing.T) {
+	dir := newTestProject(t)
+	selected := filepath.Join(dir, "preview.json")
+	if err := os.WriteFile("index.md", []byte("---\npublish: true\n---\nHome"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Build.Publish = "explicit"
+	b := New(cfg, Options{ConfigPath: "preview.json", Offline: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"leafpress.json", "other/preview.json"} {
+		if err := os.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(`{"build":{"publish":"all"}}`), 0644); err != nil {
+			t.Fatal(err)
+		}
+		stats, err := b.RebuildIncremental(filepath.Join(dir, name), ChangeModify)
+		if err != nil || stats.FullRebuild {
+			t.Fatalf("unrelated config %q triggered a rebuild: %+v, %v", name, stats, err)
+		}
+	}
+
+	if _, err := b.RebuildIncremental(selected, ChangeDelete); err == nil {
+		t.Fatal("missing config silently fell back to defaults")
+	}
+	if _, err := os.Stat("_site/note/index.html"); !os.IsNotExist(err) {
+		t.Fatalf("unmarked note appeared after a config edit: %v", err)
+	}
+	if err := os.WriteFile(selected, []byte(`{"site":{"title":"Changed"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := b.RebuildIncremental(selected, ChangeCreate)
+	if err != nil || !stats.FullRebuild {
+		t.Fatalf("reload = %+v, %v", stats, err)
+	}
+	assertFileContains(t, "_site/note/index.html", "Changed")
+}
