@@ -296,3 +296,33 @@ func TestAliasCollisionIsOrderIndependent(t *testing.T) {
 		}
 	}
 }
+
+func TestWikiLinkCanonicalNames(t *testing.T) {
+	target := &Page{SourcePath: "re\u0301cits/E\u0301te\u0301.md", Slug: "re\u0301cits/cafe\u0301", Title: "Café &amp; Thé"}
+	source := &Page{Slug: "home", RawContent: "[[RÉCITS/café]] [[Été]] [[Cafe\u0301 & The\u0301]]"}
+	pages := []*Page{target, source}
+	resolver := NewLinkResolver(pages)
+	for _, name := range []string{"RÉCITS/café", "café", "récits/Été", "Été", "Cafe\u0301  & The\u0301"} {
+		if result := resolver.Resolve(name); result.Page != target || result.Broken || result.Ambiguous {
+			t.Errorf("Resolve(%q) = %+v", name, result)
+		}
+	}
+	if !resolver.Resolve("cafe").Broken {
+		t.Error("dropped a significant accent")
+	}
+	BuildBacklinks(pages, resolver)
+	if len(target.Backlinks) != 1 || target.Backlinks[0] != source {
+		t.Errorf("expected one backlink, got %v", target.Backlinks)
+	}
+}
+
+func TestWikiLinkCanonicalAmbiguity(t *testing.T) {
+	a := &Page{SourcePath: "a/café.md", Slug: "a/cafe\u0301"}
+	b := &Page{Slug: "b/café"}
+	if r := NewLinkResolver([]*Page{a}).Resolve("café"); r.Page != a || r.Ambiguous {
+		t.Fatal("equivalent filename and slug made one page ambiguous")
+	}
+	if r := NewLinkResolver([]*Page{b, a}).Resolve("café"); r.Page != a || !r.Ambiguous {
+		t.Fatal("expected both equivalent basenames to count as matches")
+	}
+}

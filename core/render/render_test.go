@@ -2122,3 +2122,13 @@ func TestBridgeCombiningMarksInTags(t *testing.T) {
 		}
 	}
 }
+
+func TestBridgeWikiLinkRetainsPublishedSpelling(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[
+		{"slug":"from","markdown":"See [[café|Coffee]]."},
+		{"slug":"notes/cafe\u0301","title":"Brew"}
+	]}}`)
+	if !strings.Contains(pageHTML(t, out, "from"), "/notes/cafe\u0301/\">Coffee</a>") {
+		t.Fatal("wiki-link lost the published spelling or the custom label")
+	}
+}
