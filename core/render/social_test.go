@@ -145,3 +145,36 @@ func TestCustomFaviconEscapedInHead(t *testing.T) {
 		t.Fatal("custom favicon was not escaped in head")
 	}
 }
+
+func TestBaseURLTrailingSlash(t *testing.T) {
+	for _, base := range []string{"https://example.org", "https://example.org/repo", "https://example.org/my%20repo"} {
+		out := runJSON(t, `{
+    "config":{"site":{"baseURL":"`+base+`/","image":"/fallback.png"}},
+    "content":{"pages":[{"slug":"notes/one","title":"One","tags":["go"],"image":"/one.png","markdown":"[Link](/original)"}]}
+  }`)
+		note := pageHTML(t, out, "notes/one")
+		for path, doc := range map[string]string{
+			"/": out.Index, "/notes/": out.Sections[0].HTML, "/notes/one/": note,
+			"/tags/": out.Tags.Index, "/tags/go/": out.Tags.Pages[0].HTML,
+		} {
+			for _, want := range []string{`rel="canonical" href="` + base + path + `"`, `property="og:url" content="` + base + path + `"`} {
+				if !strings.Contains(doc, want) {
+					t.Errorf("%s missing %s", path, want)
+				}
+			}
+			if path == "/notes/one/" {
+				assertSocial(t, doc, base+"/one.png")
+			} else {
+				assertSocial(t, doc, base+"/fallback.png")
+			}
+		}
+		if !strings.Contains(note, `href="/original"`) {
+			t.Error("root-relative Markdown link changed")
+		}
+		for _, file := range []string{"feed.xml", "sitemap.xml"} {
+			if !strings.Contains(artifact(t, out, file).Content, base+"/notes/one/") {
+				t.Errorf("incorrect note URL in %s", file)
+			}
+		}
+	}
+}

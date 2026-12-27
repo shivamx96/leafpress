@@ -2138,9 +2138,7 @@ func extractBasePath(baseURL string) string {
 		return ""
 	}
 
-	// Remove trailing slash
-	path := strings.TrimSuffix(parsed.EscapedPath(), "/")
-	return path
+	return strings.TrimRight(parsed.EscapedPath(), "/")
 }
 
 // generateEverything is also refreshed for incremental additions, edits and deletions.

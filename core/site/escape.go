@@ -2,6 +2,7 @@ package site
 
 import (
 	"html"
+	"strings"
 
 	"github.com/shivamx96/leafpress/core/config"
 	"github.com/shivamx96/leafpress/core/content"
@@ -24,7 +25,8 @@ func SafeSiteData(site templates.SiteData) templates.SiteData {
 	site.Title = html.EscapeString(site.Title)
 	site.Description = html.EscapeString(site.Description)
 	site.Author = html.EscapeString(site.Author)
-	site.BaseURL = html.EscapeString(site.BaseURL)
+	// All template paths, including the home permalink, start with a slash.
+	site.BaseURL = html.EscapeString(strings.TrimRight(site.BaseURL, "/"))
 	site.Image = html.EscapeString(site.Image)
 	site.Favicon = html.EscapeString(site.Favicon)
 	if site.FooterAttribution != nil {

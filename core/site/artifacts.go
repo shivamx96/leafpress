@@ -120,7 +120,7 @@ func Robots(baseURL string) string {
 	if baseURL != "" {
 		return fmt.Sprintf(
 			"User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n",
-			strings.TrimSuffix(baseURL, "/"),
+			strings.TrimRight(baseURL, "/"),
 		)
 	}
 	return "User-agent: *\nAllow: /\n"
@@ -128,7 +128,7 @@ func Robots(baseURL string) string {
 
 // Sitemap returns sitemap.xml using the CLI's page and last-modified rules.
 func Sitemap(pages []*content.Page, baseURL string) string {
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	baseURL = strings.TrimRight(baseURL, "/")
 	var sb strings.Builder
 	sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>`)
 	sb.WriteString("\n")
@@ -186,7 +186,7 @@ type Feed struct {
 // feed shares the global feed's item rules: newest first, at most 20 items,
 // index pages excluded. now is passed through to RSS.
 func Feeds(pages []*content.Page, siteData templates.SiteData, baseURL string, now time.Time) []Feed {
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	baseURL = strings.TrimRight(baseURL, "/")
 	feeds := []Feed{{Path: "feed.xml", Content: RSS(pages, siteData, baseURL, now)}}
 
 	children, indexBySection := GroupSections(pages)
@@ -252,7 +252,7 @@ func Feeds(pages []*content.Page, siteData templates.SiteData, baseURL string, n
 // date; pass a zero value for normal wall-clock behavior or a fixed time in
 // tests.
 func RSS(pages []*content.Page, siteData templates.SiteData, baseURL string, now time.Time) string {
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	baseURL = strings.TrimRight(baseURL, "/")
 	description := siteData.Title
 	if siteData.Author != "" {
 		description = siteData.Author + "'s digital garden"
