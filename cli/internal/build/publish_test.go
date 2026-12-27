@@ -145,15 +145,22 @@ func TestNativeMisplacedPublicationFlags(t *testing.T) {
 	file := filepath.Join(dir, "hidden.md")
 	write := func(s string) {
 		t.Helper()
-		if err := os.WriteFile(file, []byte(s+"\n---\nPrivate text"), 0644); err != nil {
+		if err := os.WriteFile(file, []byte(s+"\nPrivate text"), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write("---\ndraft: true")
+	write("---\ndraft: true\n---")
 	if _, err := b.Build(); err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"draft: true", "publish: false"} {
+	for _, flag := range []string{
+		"draft: true\n---", "publish: false\n---",
+		"title: Weekly: review\ndraft: true\n---",
+		"title: @home plan\npublish: false\n---",
+		"draft: true\n",
+		"draft: true\ndraft: false\n---",
+		"title: [broken\n\"publish\": false\n---",
+	} {
 		write("\n---\n" + flag)
 		_, incrementalErr := b.RebuildIncremental(file, ChangeModify)
 		_, fullErr := b.Build()
