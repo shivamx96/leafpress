@@ -4,8 +4,17 @@ date: 2026-01-06
 toc: false
 ---
 
-## Unreleased
+## v1.1.5
+*December 27, 2026*
 
+**Publishing fix.** Leafpress now honors `draft` and `publish` in Markdown files that start with a UTF-8 byte-order mark. If you use these files, check your published site for notes you meant to exclude, then rebuild and redeploy with v1.1.5.
+
+- With Everything enabled, builds now reject case variants of its reserved route so the listing cannot overwrite a note or section.
+- The graph opens in new gardens with no wiki-links. Search runs the latest query as soon as the index loads and retries failed requests when reopened.
+- Quoted lists keep their structure. Inline code in hosted callout titles no longer displays placeholder text.
+- Heading links now handle non-Latin text and repeated headings, and remain available when the table of contents is hidden.
+- Renaming a note during local preview removes its old URL and search entry.
+- Pages only advertise RSS feeds that the build generates.
 - CI and release builds now use Go 1.27.5 to address [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038). The website and benchmark builds use the same patch. The minimum Go version for source installs and Core consumers remains 1.26.
 
 ## v1.1.4
