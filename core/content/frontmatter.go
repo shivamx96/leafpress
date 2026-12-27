@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yuin/goldmark"
 	"gopkg.in/yaml.v3"
 )
 
@@ -39,6 +40,39 @@ func isFrontmatterDelimiter(line string) bool {
 	return strings.TrimRight(line, " \t") == "---"
 }
 
+// hasMisplacedPublicationFlags distinguishes a leading horizontal rule from
+// an attempted publication block. A broken title or a duplicate key must
+// not cause an otherwise obvious draft to become public.
+func hasMisplacedPublicationFlags(block string, closed bool) bool {
+	var flags struct {
+		Draft   yaml.Node `yaml:"draft"`
+		Publish yaml.Node `yaml:"publish"`
+	}
+	if err := yaml.Unmarshal([]byte(block), &flags); err == nil {
+		return flags.Draft.Kind != 0 || flags.Publish.Kind != 0
+	}
+	// Skip code examples but keep looking after the closing fence. A
+	// multiline YAML value can contain its own fenced snippet before a flag.
+	if strings.Contains(block, "```") || strings.Contains(block, "~~~") {
+		block, _ = protectMarkdownCode(goldmark.New(), block)
+	}
+	// Without a closing delimiter, a new paragraph may be ordinary prose.
+	for line := range strings.SplitSeq(block, "\n") {
+		if !closed && strings.TrimSpace(line) == "" {
+			break
+		}
+		key, _, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		switch strings.TrimRight(key, " \t") {
+		case "draft", "'draft'", `"draft"`, "publish", "'publish'", `"publish"`:
+			return true
+		}
+	}
+	return false
+}
+
 // ParseFrontmatter extracts frontmatter and content from markdown
 func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	// A UTF-8 byte-order mark precedes the delimiter, including on drafts.
@@ -50,16 +84,19 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	// still check Scanner.Err at each termination point.
 	scanner.Buffer(make([]byte, min(len(content)+1, bufio.MaxScanTokenSize)), len(content)+1)
 
-	// Check for frontmatter delimiter
-	if !scanner.Scan() {
-		if err := scanner.Err(); err != nil {
-			return nil, "", fmt.Errorf("read first content line: %w", err)
+	// Only the first line can open frontmatter. Look past initial blank
+	// lines solely to diagnose a block that would lose publication flags.
+	openingLine := 1
+	for scanner.Scan() {
+		if strings.Trim(scanner.Text(), " \t") != "" {
+			break
 		}
-		return &Frontmatter{}, content, nil
+		openingLine++
 	}
-
+	if err := scanner.Err(); err != nil {
+		return nil, "", fmt.Errorf("read first content line: %w", err)
+	}
 	if !isFrontmatterDelimiter(scanner.Text()) {
-		// No frontmatter
 		return &Frontmatter{}, content, nil
 	}
 
@@ -78,13 +115,19 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 		return nil, "", fmt.Errorf("read frontmatter: %w", err)
 	}
 
+	fmContent := strings.Join(fmLines, "\n")
+	if openingLine > 1 {
+		if hasMisplacedPublicationFlags(fmContent, foundEnd) {
+			return nil, "", fmt.Errorf("line %d: publication frontmatter must start on the first line; remove leading blank lines", openingLine)
+		}
+		return &Frontmatter{}, content, nil
+	}
 	if !foundEnd {
 		return nil, "", fmt.Errorf("unclosed frontmatter: missing closing ---")
 	}
 
 	// Parse YAML
 	fm := &Frontmatter{}
-	fmContent := strings.Join(fmLines, "\n")
 	if err := yaml.Unmarshal([]byte(fmContent), fm); err != nil {
 		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
 	}

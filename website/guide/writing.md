@@ -80,7 +80,11 @@ Windows device names such as `CON`,
 
 Put frontmatter at the start of the file, between two lines containing
 `---`. Trailing spaces and tabs on either delimiter are allowed. A missing
-closing delimiter stops the build.
+closing delimiter stops the build. If blank lines appear before a
+frontmatter block containing `draft` or `publish`, the build reports the
+file and line. It also checks for unindented publication keys when the YAML
+is malformed. Remove the leading blank lines and fix any YAML or delimiter
+errors before publishing.
 
 All fields are optional:
 

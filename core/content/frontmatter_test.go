@@ -258,3 +258,40 @@ func TestFrontmatterDelimiterPadding(t *testing.T) {
 		}
 	}
 }
+
+func TestMisplacedPublicationFrontmatter(t *testing.T) {
+	for _, flags := range []string{"draft: true", "publish: false", "publish: true", "title: Example\n'draft': false", "{publish: false}"} {
+		_, _, err := ParseFrontmatter("\uFEFF\r\n \t\r\n--- \t\r\n" + flags + "\r\n---\r\nBody")
+		if err == nil || !strings.Contains(err.Error(), "line 3") {
+			t.Errorf("misplaced %q: %v", flags, err)
+		}
+	}
+	for _, block := range []string{
+		"title: Weekly: review\ndraft: true\n---",
+		"description: |\n  ```\n  x\n  ```\ntitle: a: b\ndraft: true\n---",
+		"title: @home\ndescription: |\n  ~~~~\n  x\n  ~~~~\npublish: false\n---",
+		"title: @home plan\npublish: false\n---",
+		"draft: true\n",
+		"draft: false\ndraft: true\n---",
+		"title: [broken\n\"publish\": false\n---",
+		"title: [broken\n'draft' : true\n---",
+	} {
+		if _, _, err := ParseFrontmatter("\n---\n" + block + "\nPrivate text"); err == nil || !strings.Contains(err.Error(), "line 2") {
+			t.Errorf("malformed misplaced block %q: %v", block, err)
+		}
+	}
+	for _, md := range []string{
+		"\n---\nText\n\ndraft: true",
+		"\n---\n```yaml\ndraft: true\n```\n---",
+		"\n---\n  ```yaml\ndraft: true\n  ```\n---",
+		"\n---\n  ~~~~yaml\npublish: false\n  ~~~~\n---",
+		"\n---\nexample: |\n  publish: false\ntitle: [broken\n---",
+		"", "\n \t\n", "\n---\nNormal text", "\n---\nText\n---\nMore",
+		"Intro\n\n---\ndraft: true\n---", "\n---\nexample: |\n  publish: false\n---",
+		"\n```yaml\n---\npublish: false\n---\n```", "\n---\ntitle: Ordinary\n---",
+	} {
+		if _, body, err := ParseFrontmatter(md); err != nil || body != md {
+			t.Errorf("ordinary Markdown %q became %q, err=%v", md, body, err)
+		}
+	}
+}
