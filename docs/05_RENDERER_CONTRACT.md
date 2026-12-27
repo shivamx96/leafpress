@@ -376,6 +376,8 @@ Each entry in `content.pages`:
   explicit indexes. Home and automatic navigation list only root notes and
   top-level folders; each section lists immediate child folders and direct notes.
   Explicit indexes retain their title, intro, sort and showList at any depth.
+  They show backlinks and identify the current graph node. Links to authored
+  indexes use inline preview metadata and do not add them to search results.
   Generated sections are returned in `sections`; explicit non-root indexes stay
   in `pages`. Note permalinks do not change. All required ancestor routes take
   part in collision validation. Section feeds include descendant notes, sitemap

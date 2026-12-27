@@ -2186,3 +2186,24 @@ func TestMermaidSourceOnlyInPage(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthoredSectionReferences(t *testing.T) {
+	for _, backlinks := range []string{"true", "false"} {
+		out := runJSON(t, `{"config":{"site":{"baseURL":"https://example.org/base"},"features":{"backlinks":`+backlinks+`}},
+   "content":{"pages":[
+    {"slug":"guide/topic","markdown":"[[guide/notes]] and [[Field & Notes]]"},
+    {"slug":"guide/notes","isIndex":true,"showList":false,"title":"Field & Notes","description":"A \"quoted\" & short intro","markdown":"Section text"}
+   ]}}`)
+		section := pageHTML(t, out, "guide/notes")
+		if !strings.Contains(section, `data-current-slug="guide/notes"`) || strings.Contains(section, `class="lp-backlink" href="/base/guide/topic/"`) != (backlinks == "true") {
+			t.Error("section missing its graph context or wrong backlink visibility")
+		}
+		source := pageHTML(t, out, "guide/topic")
+		if strings.Count(source, `data-lp-section-url="/base/guide/notes/"`) != 1 || !strings.Contains(source, `data-title="Field &amp; Notes" data-description="A &#34;quoted&#34; &amp; short intro"`) {
+			t.Error("expected a unique, escaped section preview")
+		}
+		if strings.Contains(artifact(t, out, "search-index.json").Content, `"url": "/base/guide/notes/"`) {
+			t.Error("section preview changed public search membership")
+		}
+	}
+}

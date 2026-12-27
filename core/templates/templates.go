@@ -93,6 +93,7 @@ type TOCItem struct {
 
 // IndexData is the data passed to index templates
 type IndexData struct {
+	Page        *content.Page // Authored section home, nil for generated listings
 	Site        SiteData
 	Title       string
 	Pages       []*content.Page
@@ -2264,11 +2265,22 @@ const baseTemplate = `<!DOCTYPE html>
             });
         }
 
+        // Only the linked section homes have inline preview data. They
+        // remain outside the search results, including in index-only sites.
+        var sections = Object.create(null);
+        document.querySelectorAll('template[data-lp-section-url]').forEach(function(item) {
+          sections[item.dataset.lpSectionUrl] = { title: item.dataset.title, content: item.dataset.description };
+        });
+
         // Attach to all wikilinks and backlinks
         document.querySelectorAll('.lp-wikilink, .lp-backlink').forEach(function(link) {
           var url = link.getAttribute('href');
 
           link.addEventListener('mouseenter', function() {
+            if (sections[url]) {
+              showPreview(link, sections[url]);
+              return;
+            }
             loadPreviewIndex(function(index) {
               var item = index[url];
               if (item) {
@@ -2403,7 +2415,21 @@ const baseTemplate = `<!DOCTYPE html>
   {{end}}
 </body>
 </html>
-`
+{{define "pageReferences"}}
+    {{range .Page.SectionPreviews}}
+    <template data-lp-section-url="{{$.Site.BasePath}}{{.Permalink}}" data-title="{{.Title}}" data-description="{{.Description}}"></template>
+    {{end}}
+    {{if .Page.Backlinks}}
+    <aside class="lp-backlinks">
+      <h2 class="lp-backlinks-title">Referenced from</h2>
+      <ul class="lp-backlinks-list">
+        {{range .Page.Backlinks}}
+        <li><a class="lp-backlink" href="{{$.Site.BasePath}}{{.Permalink}}">{{.Title}}</a></li>
+        {{end}}
+      </ul>
+    </aside>
+    {{end}}
+{{end}}`
 
 const pageTemplate = `
 {{define "title"}}{{if eq .Page.Slug ""}}{{.Site.Title}}{{else}}{{.Page.Title}} | {{.Site.Title}}{{end}}{{end}}
@@ -2490,16 +2516,7 @@ const pageTemplate = `
       {{.Content}}
     </div>
 
-    {{if .Page.Backlinks}}
-    <aside class="lp-backlinks">
-      <h2 class="lp-backlinks-title">Referenced from</h2>
-      <ul class="lp-backlinks-list">
-        {{range .Page.Backlinks}}
-        <li><a class="lp-backlink" href="{{$.Site.BasePath}}{{.Permalink}}">{{.Title}}</a></li>
-        {{end}}
-      </ul>
-    </aside>
-    {{end}}
+    {{template "pageReferences" .}}
   </article>
 </div>
 {{end}}
@@ -2509,7 +2526,7 @@ const pageTemplate = `
 
 const indexTemplate = `
 {{define "title"}}{{.Title}} | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}{{end}}
+{{define "currentSlug"}}{{with .Page}}{{.Slug}}{{end}}{{end}}
 {{define "feeds"}}{{if .HasSectionFeed}}<link rel="alternate" type="application/rss+xml" title="{{.Title}} | {{.Site.Title}}" href="{{.Site.BasePath}}{{.CurrentPath}}feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="{{if and .Site.Description (eq .CurrentPath "/")}}{{.Site.Description}}{{else}}{{.Title}} - {{.Site.Title}}{{end}}">
@@ -2553,6 +2570,7 @@ const indexTemplate = `
     {{end}}
   </ul>
   {{end}}
+  {{if .Page}}{{template "pageReferences" .}}{{end}}
 </div>
 {{end}}
 `
