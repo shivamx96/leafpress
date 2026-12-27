@@ -209,6 +209,9 @@ Obsidian-style embeds also work:
 
 Inside inline code or a code block, `![[photo.jpg]]` stays literal, including in lists and blockquotes.
 
+Use the actual filename in an embed, including spaces, `#`, `?` or `%`.
+For example, `![[photo #1.jpg]]` links to `/static/images/photo%20%231.jpg`.
+
 The pipe value is treated as width if numeric, alt text otherwise. Images in `static/images/` are copied to the output.
 
 Content images are shown at most 600px wide. A standalone image links to its

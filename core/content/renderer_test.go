@@ -81,6 +81,8 @@ func TestResolveMediaSrc(t *testing.T) {
 		{"path with slash", "static/video.mp4", "", "/static/video.mp4"},
 		{"nested path", "images/sub/photo.png", "", "/images/sub/photo.png"},
 		{"spaces encoded", "my photo.png", "", "/static/images/my%20photo.png"},
+		{"fragment in video name", "clip#2.mp4", "", "/static/video/clip%232.mp4"},
+		{"question mark in audio name", "why?.ogg", "", "/static/audio/why%3F.ogg"},
 		{"with basePath", "photo.png", "/blog", "/blog/static/images/photo.png"},
 		{"video with basePath", "clip.mp4", "/blog", "/blog/static/video/clip.mp4"},
 		{"audio with basePath", "track.mp3", "/blog", "/blog/static/audio/track.mp3"},
@@ -797,5 +799,24 @@ func TestImageLinksRespectRawAnchors(t *testing.T) {
 	if strings.Count(got, "lp-image-link") != 1 || !strings.Contains(got, `lp-image-link" href="/next.png"`) ||
 		!strings.HasPrefix(got, `<A href="/note" title="x > y"><span>See</span> <img src="/photo.png"></A>`) {
 		t.Errorf("unexpected image links: %s", got)
+	}
+}
+
+func TestEmbedFilenameEscaping(t *testing.T) {
+	for _, tc := range []struct{ embed, path string }{
+		{"fun#1.png", "static/images/fun%231.png"},
+		{"a?b.png|A label", "static/images/a%3Fb.png"},
+		{"my photos/100% #1.png|120", "my%20photos/100%25%20%231.png"},
+		{"a%20b.png", "static/images/a%2520b.png"},
+		{"café.png", "static/images/caf%C3%A9.png"},
+	} {
+		for _, r := range []*Renderer{NewRenderer(nil, true, "/blog"), escapingRenderer(nil, true, "/blog")} {
+			got, _ := r.Render("![[" + tc.embed + "]]")
+			for _, attr := range []string{"src", "href"} {
+				if !strings.Contains(got, attr+`="/blog/`+tc.path+`"`) {
+					t.Errorf("%s: expected %s path %s, got %s", tc.embed, attr, tc.path, got)
+				}
+			}
+		}
 	}
 }
