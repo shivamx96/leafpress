@@ -190,9 +190,6 @@ func (s *Server) handleStatic(garden string) http.HandlerFunc {
 		// Handle index files
 		if urlPath == "" || urlPath == "." {
 			urlPath = "index.html"
-		} else if !strings.Contains(filepath.Base(urlPath), ".") {
-			// Clean URL - try adding /index.html
-			urlPath = filepath.Join(urlPath, "index.html")
 		}
 
 		filePath := filepath.Join(root, urlPath)
@@ -205,17 +202,15 @@ func (s *Server) handleStatic(garden string) http.HandlerFunc {
 			return
 		}
 
-		// Check if file exists
+		// A dot is valid in a slug (for example, /v1.0/). Resolve the
+		// actual directory or asset before trying a flat HTML page.
 		info, err := os.Stat(filePath)
-		if err != nil {
-			// Try with .html extension
-			if !strings.HasSuffix(urlPath, ".html") {
-				htmlPath := filePath + ".html"
-				if _, err := os.Stat(htmlPath); err == nil {
-					filePath = htmlPath
-					info, _ = os.Stat(filePath)
-				}
-			}
+		if err == nil && info.IsDir() {
+			filePath = filepath.Join(filePath, "index.html")
+			info, err = os.Stat(filePath)
+		} else if os.IsNotExist(err) && !strings.HasSuffix(filePath, ".html") {
+			filePath += ".html"
+			info, err = os.Stat(filePath)
 		}
 
 		if err != nil || info.IsDir() {
