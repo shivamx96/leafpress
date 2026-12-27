@@ -657,8 +657,9 @@ func processLazyImages(html string) string {
 	})
 }
 
-// RenderPages renders HTML content for all pages in parallel
-// If resolver is nil, a new one will be created
+// RenderPages renders HTML content for all pages in parallel, creating a
+// resolver if needed. Warnings include the source path when available and
+// are sorted so worker scheduling does not affect diagnostic output.
 func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, basePath string) []string {
 	if len(pages) == 0 {
 		return nil
@@ -698,6 +699,11 @@ func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, ba
 				}
 
 				if len(warnings) > 0 {
+					if page.SourcePath != "" {
+						for i, warning := range warnings {
+							warnings[i] = page.SourcePath + ": " + warning
+						}
+					}
 					warningsMu.Lock()
 					allWarnings = append(allWarnings, warnings...)
 					warningsMu.Unlock()
@@ -714,6 +720,6 @@ func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, ba
 
 	// Wait for all workers
 	wg.Wait()
-
+	slices.Sort(allWarnings)
 	return allWarnings
 }

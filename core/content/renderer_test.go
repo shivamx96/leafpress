@@ -3,6 +3,7 @@ package content
 import (
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -818,5 +819,22 @@ func TestEmbedFilenameEscaping(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestRenderPagesAttributesWarningsToTheirSources(t *testing.T) {
+	pages := []*Page{
+		{SourcePath: "z.md", Slug: "z", RawContent: "[[missing]]"},
+		{SourcePath: "a/note.md", Slug: "a/note", RawContent: "[[missing]]"},
+		{Slug: "standalone", RawContent: "[[other]]"},
+	}
+	got := RenderPages(pages, true, nil, "")
+	want := []string{
+		"a/note.md: broken link: [[missing]]",
+		"broken link: [[other]]",
+		"z.md: broken link: [[missing]]",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got warnings %q, want %q", got, want)
 	}
 }

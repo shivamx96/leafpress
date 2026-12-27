@@ -58,7 +58,10 @@ and stylesheets use that path. Root-relative Markdown links such as
 at both `/v1.0/` and `/v1.0`.
 
 Renaming a Markdown note triggers a full preview rebuild so that the old
-URL and search entry disappear together.
+URL and search entry disappear together. Use `leafpress serve --verbose`
+to see the source note and target of broken wiki-links as you edit notes
+or delete linked pages. For example, `notes/plan.md: broken link: [[todo]]`
+means the link in `notes/plan.md` has no matching page.
 
 Before publishing, remove `draft: true` from ready notes and run:
 

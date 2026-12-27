@@ -502,3 +502,43 @@ func TestIncrementalReloadUsesSelectedConfig(t *testing.T) {
 	}
 	assertFileContains(t, "_site/note/index.html", "Changed")
 }
+
+func TestIncrementalWarningsTrackLinksAfterEditAndDelete(t *testing.T) {
+	dir := newTestProject(t)
+	source := filepath.Join(dir, "note.md")
+	target := filepath.Join(dir, "target.md")
+	if err := os.WriteFile(target, []byte("# Target"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	b := New(config.Default(), Options{Offline: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	check := func(path string, change ChangeType, want int) {
+		t.Helper()
+		stats, err := b.RebuildIncremental(path, change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stats.WarningCount != want {
+			t.Fatalf("%s: got %d warnings, want %d", path, stats.WarningCount, want)
+		}
+	}
+	if err := os.WriteFile(source, []byte("# Note\n\n[[target]] and [[missing]]"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check(source, ChangeModify, 1)
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	check(target, ChangeDelete, 2)
+	check(target, ChangeRename, 2)
+	if err := os.WriteFile(b.ConfigPath(), []byte("{}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check(b.ConfigPath(), ChangeModify, 2)
+	if err := os.WriteFile(source, []byte("# Note\n\nNo links"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check(source, ChangeModify, 0)
+}
