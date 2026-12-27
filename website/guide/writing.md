@@ -54,8 +54,12 @@ slug: first-note
 ---
 ```
 
-With this frontmatter, `notes/My Note.md` publishes at `/notes/first-note/`. A
-frontmatter slug must already be URL-safe (`My-Note`, not `My Note`) and cannot
+With this frontmatter, `notes/My Note.md` publishes at `/notes/first-note/`.
+You can also give a URL to a filename with no URL-safe characters. For example,
+`notes/⭐.md` with `slug: star` publishes at `/notes/star/`.
+Every folder in the path still needs a usable name.
+
+A frontmatter slug must already be URL-safe (`My-Note`, not `My Note`) and cannot
 contain slashes. Section and home index pages take their URL from their folder,
 so they do not accept `slug`.
 

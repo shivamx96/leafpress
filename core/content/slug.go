@@ -92,6 +92,11 @@ func pageSlug(source, frontmatterSlug string, isIndex bool) (string, error) {
 		segments = nil
 	}
 	for i, segment := range segments {
+		// An explicit slug replaces the filename, even when the filename
+		// alone has no URL-safe characters. Validate the override below.
+		if i == len(segments)-1 && !isIndex && frontmatterSlug != "" {
+			continue
+		}
 		cleaned := SlugSegment(segment)
 		if cleaned == "" {
 			if i == len(segments)-1 && !isIndex {
