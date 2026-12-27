@@ -78,6 +78,10 @@ Windows device names such as `CON`,
 
 ## Frontmatter
 
+Put frontmatter at the start of the file, between two lines containing
+`---`. Trailing spaces and tabs on either delimiter are allowed. A missing
+closing delimiter stops the build.
+
 All fields are optional:
 
 - `title` — Page title (falls back to a title generated from the filename; an untitled home page uses the site title)
