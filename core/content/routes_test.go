@@ -217,3 +217,49 @@ func TestValidateAncestorRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCanonicalRouteClaims(t *testing.T) {
+	// Spell the two forms explicitly so an editor cannot normalize the test.
+	const composed, decomposed = "\u00e9clair", "e\u0301clair"
+	for _, tc := range []struct {
+		name  string
+		pages []*Page
+		want  string
+	}{
+		{"pages", []*Page{
+			{SourcePath: "first.md", Slug: composed},
+			{SourcePath: "second.md", Slug: decomposed},
+		}, `claimed by both page "first.md" and page "second.md"`},
+		{"case and composition", []*Page{
+			{SourcePath: "first.md", Slug: composed},
+			{SourcePath: "second.md", Slug: "E\u0301CLAIR"},
+		}, "claimed by both"},
+		{"explicit and generated sections", []*Page{
+			{SourcePath: "a/index.md", Slug: composed, IsIndex: true},
+			{SourcePath: "b/child.md", Slug: decomposed + "/child"},
+		}, `claimed by both page "a/index.md" and generated section`},
+		{"two generated sections", []*Page{
+			{Slug: composed + "/first"},
+			{Slug: decomposed + "/second"},
+		}, "claimed by both generated section"},
+		{"section feed", []*Page{
+			{Slug: decomposed + "/one"},
+			{Slug: decomposed + "/feed.xml"},
+		}, "generated file " + composed + "/feed.xml"},
+		// Hangul letters are valid tag characters even in decomposed form.
+		{"tags", []*Page{{Slug: "one", Tags: []string{"\uac00", "\u1100\u1161"}}}, "claimed by both generated tag"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := ValidateOutputRoutes(tc.pages); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+	pages := []*Page{{Slug: decomposed}, {Slug: "eclair"}, {Slug: "ff"}, {Slug: "\ufb00"}}
+	if err := ValidateOutputRoutes(pages); err != nil {
+		t.Fatal(err)
+	}
+	if pages[0].Slug != decomposed {
+		t.Fatal("validation rewrote a valid URL")
+	}
+}

@@ -2082,3 +2082,19 @@ func TestInvalidThemeFontFailsViaSharedValidation(t *testing.T) {
 		t.Fatalf("unsafe font name must fail as input error via config.Validate, got %v", err)
 	}
 }
+
+func TestBridgeRejectsCanonicallyEquivalentRoutes(t *testing.T) {
+	out, err := Run([]byte(`{
+		"render":{"slug":"g"},
+		"content":{"pages":[
+			{"slug":"\u00e9clair","title":"First"},
+			{"slug":"e\u0301clair","title":"Second"}
+		]}
+	}`))
+	var inputErr *InputError
+	if out != nil || !errors.As(err, &inputErr) || !strings.Contains(err.Error(), "claimed by both") {
+		t.Fatalf("expected an input error and no rendered output, got %v (output present: %t)", err, out != nil)
+	}
+	single := runJSON(t, `{"render":{"slug":"g"},"content":{"pages":[{"slug":"e\u0301clair","title":"Single"}]}}`)
+	pageHTML(t, single, "e\u0301clair")
+}
