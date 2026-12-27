@@ -22,6 +22,7 @@ import (
 	"github.com/yuin/goldmark/renderer/html"
 	gmtext "github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	xhtml "golang.org/x/net/html"
 )
 
 // Renderer converts markdown to HTML
@@ -190,10 +191,6 @@ var (
 	calloutStartRegex = regexp.MustCompile(`(?m)^>\s*\[!(\w+)\](?:\s+(.*))?$`)
 	// Image regex for lazy loading (captures attributes, handles self-closing)
 	imgTagFullRegex = regexp.MustCompile(`<img\s+([^>]*?)\s*/?\s*>`)
-	// Source attribute of an image tag, for image links
-	imgSrcAttrRegex = regexp.MustCompile(`\ssrc="([^"]*)"`)
-	// An opening anchor tag immediately before an image, for image links
-	openAnchorRegex = regexp.MustCompile(`<a(?:\s[^>]*)?>\s*$`)
 )
 
 // calloutTypes maps callout type to display title and icon
@@ -526,37 +523,57 @@ func (r *Renderer) processPostMarkdown(html string) string {
 // by hand and images without a usable src are left as written. The anchor is
 // emitted after external-link processing so an image hosted elsewhere never
 // gets the external-link affordance.
-func processImageLinks(html string) string {
-	matches := imgTagFullRegex.FindAllStringSubmatchIndex(html, -1)
-	if len(matches) == 0 {
-		return html
+func processImageLinks(input string) string {
+	if !strings.Contains(input, "<img") {
+		return input
 	}
 
+	// A link label can contain text, formatting and several images. Track its
+	// boundaries without reserializing the surrounding Markdown or raw HTML.
+	z := xhtml.NewTokenizer(strings.NewReader(input))
 	var b strings.Builder
-	b.Grow(len(html) + 96*len(matches))
-	last := 0
-	for _, m := range matches {
-		start, end := m[0], m[1]
-		tag := html[start:end]
-		b.WriteString(html[last:start])
-		last = end
-
-		src := ""
-		if sm := imgSrcAttrRegex.FindStringSubmatch(tag); sm != nil {
-			src = strings.TrimSpace(sm[1])
+	inLink := false
+	last, offset := 0, 0
+	for {
+		kind := z.Next()
+		if kind == xhtml.ErrorToken {
+			break
 		}
-		if src == "" || openAnchorRegex.MatchString(html[:start]) {
-			b.WriteString(tag)
+		start := offset
+		offset += len(z.Raw())
+		if kind != xhtml.StartTagToken && kind != xhtml.EndTagToken && kind != xhtml.SelfClosingTagToken {
 			continue
 		}
-
-		b.WriteString(`<a class="lp-image-link" href="`)
-		b.WriteString(src)
-		b.WriteString(`" target="_blank" rel="noopener">`)
-		b.WriteString(tag)
-		b.WriteString(`</a>`)
+		name, more := z.TagName()
+		if string(name) == "a" {
+			inLink = kind != xhtml.EndTagToken
+			continue
+		}
+		if inLink || string(name) != "img" || kind == xhtml.EndTagToken {
+			continue
+		}
+		for more {
+			var key, value []byte
+			key, value, more = z.TagAttr()
+			if string(key) != "src" {
+				continue
+			}
+			if src := strings.TrimSpace(string(value)); src != "" {
+				b.WriteString(input[last:start])
+				b.WriteString(`<a class="lp-image-link" href="`)
+				b.WriteString(stdhtml.EscapeString(src))
+				b.WriteString(`" target="_blank" rel="noopener">`)
+				b.WriteString(input[start:offset])
+				b.WriteString(`</a>`)
+				last = offset
+			}
+			break
+		}
 	}
-	b.WriteString(html[last:])
+	if last == 0 {
+		return input
+	}
+	b.WriteString(input[last:])
 	return b.String()
 }
 

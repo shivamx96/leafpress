@@ -211,10 +211,10 @@ Inside inline code or a code block, `![[photo.jpg]]` stays literal, including in
 
 The pipe value is treated as width if numeric, alt text otherwise. Images in `static/images/` are copied to the output.
 
-Content images are shown at most 600px wide, and every image links to its own
-file so readers can open it full size in a new tab. Images you wrap in a link
-yourself, such as a badge pointing at a project page, keep your link. Video and
-audio embeds are not affected.
+Content images are shown at most 600px wide. A standalone image links to its
+full-size file in a new tab. If you include an image in a link, the entire
+label keeps your destination, as in `[Logo ![badge](/badge.png)](/project/)`.
+Video and audio embeds are unaffected.
 
 ### Video & Audio
 
