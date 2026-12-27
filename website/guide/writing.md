@@ -68,7 +68,12 @@ includes cleaned names that meet, such as `My Note.md` and `My-Note.md` or the
 folders `Field Notes/` and `Field-Notes/`, and
 URLs that differ only in letter case, such as `Notes.md` beside a `notes/`
 folder, because case-insensitive filesystems and hosts cannot keep them apart.
-Rename one or give it a different `slug`. Windows device names such as `CON`,
+The same rule applies to equivalent Unicode spellings. For example,
+`éclair` and a slug written with `e` followed by a combining acute accent
+can point to the same file. A unique slug keeps its original spelling.
+Rename one of the conflicting pages or give it a different `slug`.
+
+Windows device names such as `CON`,
 `NUL`, or `COM1` are also rejected as page and folder names.
 
 ## Frontmatter
