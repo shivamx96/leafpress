@@ -104,7 +104,7 @@ All fields are optional:
   `%25`, for example `/static/images/100%25.jpg`.
 - `publish` — Set `true` to opt in when `build.publish` is `"explicit"`; `false` always excludes the note, even with `--drafts`. Applies to index notes too.
 - `draft` — Set `true` to exclude from build
-- `readingTime` — Override calculated reading time (minutes)
+- `readingTime` — Override the calculated reading time with a positive whole number of minutes. Omit this field to calculate it automatically.
 
 ### Obsidian-compatible aliases
 

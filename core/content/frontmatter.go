@@ -128,8 +128,25 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	}
 
 	// Parse YAML
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(fmContent), &doc); err != nil {
+		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
+	}
+	// yaml.v3 can truncate a float when decoding into *int. Check the
+	// original scalar before decoding to keep the JSON and YAML rules alike.
+	var fields struct {
+		ReadingTime any `yaml:"readingTime"`
+	}
+	if err := doc.Decode(&fields); err != nil {
+		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
+	}
+	if fields.ReadingTime != nil {
+		if minutes, ok := fields.ReadingTime.(int); !ok || minutes <= 0 {
+			return nil, "", fmt.Errorf("readingTime must be a positive integer")
+		}
+	}
 	fm := &Frontmatter{}
-	if err := yaml.Unmarshal([]byte(fmContent), fm); err != nil {
+	if err := doc.Decode(fm); err != nil {
 		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
 	}
 
