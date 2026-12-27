@@ -54,7 +54,11 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 	rendererOpts := []renderer.Option{
 		html.WithHardWraps(),
 		html.WithXHTML(),
-		renderer.WithNodeRenderers(util.Prioritized(citationRenderer{}, 500), util.Prioritized(youTubeRenderer{}, 500)),
+		renderer.WithNodeRenderers(
+			util.Prioritized(citationRenderer{}, 500),
+			util.Prioritized(youTubeRenderer{}, 500),
+			util.Prioritized(scriptParser{}, 500),
+		),
 	}
 	if escapeRawHTML {
 		rendererOpts = append(rendererOpts,
@@ -84,6 +88,7 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 		goldmark.WithExtensions(extensions...),
 		goldmark.WithParserOptions(
 			parser.WithAutoHeadingID(),
+			parser.WithInlineParsers(util.Prioritized(scriptParser{}, 400)),
 		),
 		goldmark.WithRendererOptions(rendererOpts...),
 	)

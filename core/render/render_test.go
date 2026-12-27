@@ -2207,3 +2207,11 @@ func TestAuthoredSectionReferences(t *testing.T) {
 		}
 	}
 }
+
+func TestSuperscriptInBridge(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[{"slug":"powers","markdown":"x^12^ and <sup>raw</sup>."}]}}`)
+	html := pageHTML(t, out, "powers")
+	if !strings.Contains(html, "x<sup>12</sup> and &lt;sup&gt;raw&lt;/sup&gt;.") || !strings.Contains(artifact(t, out, "search-index.json").Content, "x12 and") {
+		t.Fatal("expected native superscript, escaped HTML and contiguous text")
+	}
+}
