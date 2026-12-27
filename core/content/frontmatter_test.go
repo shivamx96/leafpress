@@ -314,3 +314,18 @@ func TestFrontmatterReadingTime(t *testing.T) {
 		t.Errorf("reading time: %+v, %v", fm, err)
 	}
 }
+
+func TestFrontmatterSort(t *testing.T) {
+	for _, order := range []string{"", "date", "title", "growth"} {
+		fm, _, err := ParseFrontmatter("---\nsort: " + order + "\n---\nIntro")
+		if err != nil || fm.Sort != order {
+			t.Errorf("sort %q: %+v, %v", order, fm, err)
+		}
+	}
+	for _, order := range []string{"popularity", "Date", "123"} {
+		_, _, err := ParseFrontmatter("---\nsort: " + order + "\n---\nIntro")
+		if err == nil || !strings.Contains(err.Error(), "sort") || !strings.Contains(err.Error(), order) {
+			t.Errorf("sort %q: %v", order, err)
+		}
+	}
+}
