@@ -46,7 +46,9 @@ leafpress serve --drafts --port 4000
 Preview watches the configuration selected with `--config`, including files
 outside the garden. If the selected file disappears or a reload fails, the
 last successful preview stays available until the configuration is repaired.
-Restart preview to change the listening port.
+If you change `build.outputDir`, preview switches to the new directory after
+the build succeeds. The old directory remains on disk. Restart preview to
+change the listening port.
 
 Renaming a Markdown note triggers a full preview rebuild so that the old
 URL and search entry disappear together.

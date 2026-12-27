@@ -12,6 +12,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/shivamx96/leafpress/cli/internal/build"
+	"github.com/shivamx96/leafpress/core/config"
 )
 
 func TestMergeChangeType(t *testing.T) {
@@ -53,7 +54,9 @@ func TestStaticHandlerResolutionAndTraversalRejection(t *testing.T) {
 		}
 	}
 
-	handler := (&Server{}).handleStatic(root)
+	cfg := config.Default()
+	cfg.Build.OutputDir = "site"
+	handler := New(cfg, nil, Options{}).handleStatic(parent)
 	tests := []struct {
 		path       string
 		status     int
