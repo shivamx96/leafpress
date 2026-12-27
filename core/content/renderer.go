@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	stdhtml "html"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -382,10 +383,11 @@ func resolveMediaSrc(filename, basePath string) string {
 		}
 	}
 
-	// Encode path segments (preserve /)
+	// Embed names are filesystem paths. A literal #, ? or % belongs to the
+	// filename, while slashes and the configured URL prefix stay intact.
 	parts := strings.Split(src, "/")
 	for i, p := range parts {
-		parts[i] = strings.ReplaceAll(p, " ", "%20")
+		parts[i] = url.PathEscape(p)
 	}
 	src = strings.Join(parts, "/")
 
@@ -418,7 +420,7 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 			}
 		}
 
-		src := resolveMediaSrc(filename, r.basePath)
+		src := resolveMediaSrc(restoreCode.Replace(filename), r.basePath)
 
 		// The HTML-emitting branches below interpolate author-controlled
 		// values into trusted HTML that bypasses the raw-HTML escaper, so in
@@ -431,7 +433,7 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 			}
 			// Stored embeds, including those nested in callout titles, will
 			// not be visited by the later Markdown code restoration pass.
-			src = stdhtml.EscapeString(restoreCode.Replace(src))
+			src = stdhtml.EscapeString(src)
 			alt = stdhtml.EscapeString(restoreCode.Replace(alt))
 			return trusted.wrap(fmt.Sprintf(format, append([]interface{}{src, alt}, args...)...))
 		}
