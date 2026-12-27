@@ -1262,3 +1262,15 @@ func TestMermaidSearchAndTime(t *testing.T) {
 		assertFileContains(t, file, "Intro. After.")
 	}
 }
+
+func TestYouTubeLabelsAndTime(t *testing.T) {
+	newTestProject(t)
+	const url = "https://youtu.be/abcdefghijk?t=1m30s"
+	if err := os.WriteFile("note.md", []byte("[Watch]("+url+")\n\n"+url), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", `href="`+url+`"`, `src="https://www.youtube-nocookie.com/embed/abcdefghijk?start=90"`, `title="YouTube video player"`)
+}
