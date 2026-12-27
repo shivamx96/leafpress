@@ -84,3 +84,47 @@ func TestBottomNavigationBuild(t *testing.T) {
 	assertFileContains(t, output, `data-nav-style="bottom"`)
 	assertFileContains(t, output, `class="lp-dock-home"`)
 }
+
+func TestEverythingOmitsHomeAndRetainsNestedIndexNote(t *testing.T) {
+	for _, home := range []string{"index.md", "_index.md"} {
+		t.Run(home, func(t *testing.T) {
+			dir := newTestProject(t)
+			if err := os.Mkdir("notes", 0755); err != nil {
+				t.Fatal(err)
+			}
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(home, "---\ntitle: Root entry\n---\nWelcome")
+			write("notes/index.md", "---\ntitle: Nested entry\n---\nHello")
+			cfg := config.Default()
+			cfg.Navigation.Everything = true
+			cfg.Site.BaseURL = "https://example.org"
+			b := New(cfg, Options{Strict: true})
+			check := func() {
+				t.Helper()
+				const listing = "_site/everything/index.html"
+				assertFileNotContains(t, listing, `class="lp-index-link" href="/"`, `class="lp-index-link" href="/notes/"`)
+				assertFileContains(t, listing, `class="lp-index-link" href="/notes/index/"`, `class="lp-index-link" href="/note/"`)
+				assertFileContains(t, "_site/index.html", "Welcome")
+				if home == "index.md" {
+					assertFileContains(t, "_site/search-index.json", "Root entry")
+					assertFileContains(t, "_site/feed.xml", "Root entry")
+				}
+			}
+			if _, err := b.Build(); err != nil {
+				t.Fatal(err)
+			}
+			check()
+			write(home, "---\ntitle: Root entry\n---\nWelcome back")
+			if _, err := b.RebuildIncremental(filepath.Join(dir, home), ChangeModify); err != nil {
+				t.Fatal(err)
+			}
+			assertFileContains(t, "_site/index.html", "Welcome back")
+			check()
+		})
+	}
+}
