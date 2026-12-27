@@ -135,7 +135,6 @@ func (r *Renderer) Render(content string) (string, []string) {
 	if r.escapeRawHTML {
 		md = r.mdEscaped
 	}
-	protected, restoreCode := protectMarkdownCode(md, content)
 
 	// In escape mode, renderer-generated HTML is swapped for placeholder
 	// tokens so the raw-HTML escaper only sees author-typed HTML.
@@ -144,11 +143,7 @@ func (r *Renderer) Render(content string) (string, []string) {
 		trusted = newTrustedChunks()
 	}
 
-	// Pre-markdown processing (all on protected content)
-	processed := r.processObsidianImagesProtected(protected, trusted, restoreCode)
-	processed = r.processCalloutsProtected(processed, trusted, restoreCode)
-
-	processed = restoreCode.Replace(processed)
+	processed := r.processCallouts(md, content, trusted)
 
 	// Get buffer from pool (reduces allocations)
 	buf := bufferPool.Get().(*bytes.Buffer)
@@ -231,13 +226,30 @@ var calloutTypes = map[string]struct {
 	"tldr":      {"TL;DR", "📄"},
 }
 
-// processCalloutsProtected converts Obsidian-style callouts (assumes code blocks already protected).
-// When trusted is non-nil (escape mode), the generated wrapper HTML is emitted
-// as trusted placeholder tokens and the custom title is HTML-escaped.
-func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
-	lines := strings.Split(content, "\n")
+func (r *Renderer) processMedia(md goldmark.Markdown, content string, trusted *trustedChunks) string {
+	if !strings.Contains(content, "![[") {
+		return content
+	}
+	protected, restoreCode := protectMarkdownCode(md, content)
+	return restoreCode.Replace(r.processObsidianImagesProtected(protected, trusted, restoreCode))
+}
+
+// Only recognize callout headers outside code. Once a callout is extracted,
+// its title and unquoted body have independent Markdown code boundaries.
+func (r *Renderer) processCallouts(md goldmark.Markdown, content string, trusted *trustedChunks) string {
+	if !calloutStartRegex.MatchString(content) {
+		return r.processMedia(md, content, trusted)
+	}
+	protected, restoreCode := protectMarkdownCode(md, content)
+	lines := strings.Split(protected, "\n")
 	var result []string
-	i := 0
+	i, start := 0, 0
+	flushProse := func() {
+		if start < i {
+			prose := strings.Join(lines[start:i], "\n")
+			result = append(result, restoreCode.Replace(r.processObsidianImagesProtected(prose, trusted, restoreCode)))
+		}
+	}
 
 	for i < len(lines) {
 		line := lines[i]
@@ -245,6 +257,7 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 		// Check if this line starts a callout
 		matches := calloutStartRegex.FindStringSubmatch(line)
 		if matches != nil {
+			flushProse()
 			calloutType := strings.ToLower(matches[1])
 			customTitle := ""
 			if len(matches) > 2 {
@@ -297,17 +310,17 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 
 			// Build the callout HTML (calloutType is regex-restricted to \w+;
 			// the title is author text, so escape it in escape mode)
+			title = r.processMedia(md, restoreCode.Replace(title), trusted)
 			if trusted != nil {
-				// The wrapper is stored separately from the Markdown body.
-				// Restore literal code here, before escaping the whole title.
-				title = stdhtml.EscapeString(restoreCode.Replace(title))
+				title = stdhtml.EscapeString(title)
 				// Media embeds were escaped and wrapped before the title. Resolve
 				// them here so the stored wrapper never contains another token.
 				if strings.Contains(title, trusted.prefix) {
 					title = trusted.restore(title)
 				}
 			}
-			calloutContent := strings.Join(contentLines, "\n")
+			body := restoreCode.Replace(strings.Join(contentLines, "\n"))
+			calloutContent := r.processMedia(md, body, trusted)
 			open := fmt.Sprintf(
 				"<div class=\"lp-callout lp-callout-%s\">\n<div class=\"lp-callout-title\"><span class=\"lp-callout-icon\">%s</span> %s</div>\n<div class=\"lp-callout-content\">",
 				calloutType,
@@ -322,12 +335,12 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 				calloutHTML = open + "\n\n" + calloutContent + "\n\n" + closing
 			}
 			result = append(result, calloutHTML)
+			start = i
 		} else {
-			result = append(result, line)
 			i++
 		}
 	}
-
+	flushProse()
 	return strings.Join(result, "\n")
 }
 
@@ -443,9 +456,6 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 // passes see the same code boundaries as the final Markdown renderer. Keep
 // container prefixes and line endings in place for callouts containing code.
 func protectMarkdownCode(md goldmark.Markdown, content string) (string, *strings.Replacer) {
-	if !strings.Contains(content, "![[") && !strings.Contains(content, "[!") {
-		return content, strings.NewReplacer()
-	}
 	doc := md.Parser().Parse(gmtext.NewReader([]byte(content)))
 	var segments []gmtext.Segment
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {

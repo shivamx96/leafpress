@@ -731,11 +731,27 @@ func TestRender_EscapeModeDefaultIsOff(t *testing.T) {
 	}
 }
 
+func TestCalloutEmbedsFollowBodyStructure(t *testing.T) {
+	for _, md := range []string{
+		"> [!note]\n> - item\n\n>     ![[example.png]]",
+		"> [!note] It`s\n> ![[example.png]] and `code`",
+	} {
+		for _, r := range []*Renderer{NewRenderer(nil, true, ""), escapingRenderer(nil, true, "")} {
+			got, _ := r.Render(md)
+			if !strings.Contains(got, `src="/static/images/example.png"`) {
+				t.Errorf("expected image in callout prose, got %s", got)
+			}
+		}
+	}
+}
+
 func TestMediaEmbedsInCode(t *testing.T) {
 	for _, tc := range []struct{ name, example string }{
 		{"indented", "    ![[example.png]]"},
 		{"quoted fence", "> ~~~\n> ![[example.png]]\n> ~~~"},
 		{"nested ticks", "`` `![[example.png]]` ``"},
+		{"indented after title", "> [!note] Title\n>     ![[example.png]]"},
+		{"unmatched title tick", "> [!note] It`s\n> use `![[example.png]]` ok"},
 		{"callout fence", "> [!note] Example\n>\n> ~~~\n> ![[example.png]]\n> ~~~"},
 		{"list fence", "- Example\n\n    ~~~\n    ![[example.png]]\n    ~~~"},
 		{"multiline span", "`example\n![[example.png]]`"},
