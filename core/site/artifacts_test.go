@@ -315,3 +315,18 @@ func TestStylesComposesTerminalBeforeFontsAndUserCSS(t *testing.T) {
 			baseAt, classicAt, terminalAt, fontsAt, userAt)
 	}
 }
+
+func TestEmptySearchIsArray(t *testing.T) {
+	for _, pages := range [][]*content.Page{nil, {{IsIndex: true, Permalink: "/"}, {Slug: "notes", IsIndex: true}}} {
+		for _, enabled := range []bool{true, false} {
+			_, search, err := GraphSearch(pages, content.NewLinkResolver(pages), "", true, enabled)
+			want := ""
+			if enabled {
+				want = "[]"
+			}
+			if err != nil || strings.TrimSpace(search) != want {
+				t.Errorf("search enabled=%v: %q, %v", enabled, search, err)
+			}
+		}
+	}
+}
