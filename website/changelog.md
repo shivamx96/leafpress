@@ -4,6 +4,15 @@ date: 2026-01-06
 toc: false
 ---
 
+## Unreleased
+
+- **Check [frontmatter dates](/guide/writing/#obsidian-compatible-aliases) before upgrading.**
+  Invalid non-empty dates and aliases now stop builds and preview, even
+  without `--strict` and in notes excluded from publication. Previously,
+  Leafpress could substitute the file modification time or drop the date.
+  Correct the field named in the error or remove it to use the default.
+  Markdown now accepts minute-precision times such as `2026-01-15 10:30`.
+
 ## v1.1.7
 *December 27, 2026*
 

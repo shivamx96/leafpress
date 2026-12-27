@@ -192,6 +192,9 @@ func ParseDate(dateStr string) (time.Time, error) {
 		"2006-01-02T15:04:05Z",
 		"2006-01-02T15:04:05-07:00",
 		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04",
+		"2006-01-02T15:04",
 		"January 2, 2006",
 		"Jan 2, 2006",
 	}
@@ -205,30 +208,45 @@ func ParseDate(dateStr string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("unrecognized date format: %s", dateStr)
 }
 
-// GetCreatedDate returns the creation date with priority: date > created > createdAt
-func (fm *Frontmatter) GetCreatedDate() string {
-	if fm.Date != "" {
-		return fm.Date
-	}
-	if fm.Created != "" {
-		return fm.Created
-	}
-	if fm.CreatedAt != "" {
-		return fm.CreatedAt
+// Date aliases in descending priority. Validate every supplied value so a
+// typo cannot silently take effect when a higher-priority field is removed.
+type dateFields [3]struct{ name, value string }
+
+func (fm *Frontmatter) createdFields() dateFields {
+	return dateFields{{"date", fm.Date}, {"created", fm.Created}, {"createdAt", fm.CreatedAt}}
+}
+
+func (fm *Frontmatter) modifiedFields() dateFields {
+	return dateFields{{"modified", fm.Modified}, {"updated", fm.Updated}, {"updatedAt", fm.UpdatedAt}}
+}
+
+func (fields dateFields) first() string {
+	for _, field := range fields {
+		if field.value != "" {
+			return field.value
+		}
 	}
 	return ""
 }
 
-// GetModifiedDate returns the modified date with priority: modified > updated > updatedAt
-func (fm *Frontmatter) GetModifiedDate() string {
-	if fm.Modified != "" {
-		return fm.Modified
+func (fields dateFields) parse(fallback time.Time) (time.Time, error) {
+	// Visit lower-priority aliases first so the highest priority wins.
+	for i := len(fields) - 1; i >= 0; i-- {
+		field := fields[i]
+		if field.value == "" {
+			continue
+		}
+		parsed, err := ParseDate(field.value)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("%s: %w", field.name, err)
+		}
+		fallback = parsed
 	}
-	if fm.Updated != "" {
-		return fm.Updated
-	}
-	if fm.UpdatedAt != "" {
-		return fm.UpdatedAt
-	}
-	return ""
+	return fallback, nil
 }
+
+// GetCreatedDate returns the creation date with priority: date > created > createdAt
+func (fm *Frontmatter) GetCreatedDate() string { return fm.createdFields().first() }
+
+// GetModifiedDate returns the modified date with priority: modified > updated > updatedAt
+func (fm *Frontmatter) GetModifiedDate() string { return fm.modifiedFields().first() }
