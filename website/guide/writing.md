@@ -207,6 +207,8 @@ Obsidian-style embeds also work:
 ![[photo.jpg|500]]
 ```
 
+Inside inline code or a code block, `![[photo.jpg]]` stays literal, including in lists and blockquotes.
+
 The pipe value is treated as width if numeric, alt text otherwise. Images in `static/images/` are copied to the output.
 
 Content images are shown at most 600px wide, and every image links to its own
