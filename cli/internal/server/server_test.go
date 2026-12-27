@@ -103,7 +103,8 @@ func TestAddWatchDirsIncludesNestedDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer watcher.Close()
-	s := &Server{watcher: watcher}
+	t.Chdir(root)
+	s := &Server{builder: build.New(config.Default(), build.Options{}), watcher: watcher}
 	if err := s.addWatchDirs(root, root); err != nil {
 		t.Fatal(err)
 	}

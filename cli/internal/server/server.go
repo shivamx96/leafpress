@@ -413,15 +413,18 @@ func (s *Server) watchFiles(events <-chan fsnotify.Event) {
 				continue
 			}
 
-			// Reserved names and ignore globs are not content. Without this
-			// an edit under docs/ or drafts/ published a page that the next
-			// full build would drop.
-			if !isStaticFile && !isConfig &&
-				content.IsExcluded(relPath, s.ignore) {
-				if s.opts.Verbose {
-					log.Printf("Ignoring change in excluded path: %s", relPath)
+			if !isConfig {
+				excluded, err := s.excludedWatchPath(relPath, filepath.Dir(relPath))
+				if err != nil {
+					log.Printf("Failed to inspect change in %s: %v", relPath, err)
+					continue
 				}
-				continue
+				if excluded {
+					if s.opts.Verbose {
+						log.Printf("Ignoring change in excluded path: %s", relPath)
+					}
+					continue
+				}
 			}
 
 			if s.opts.Verbose {
@@ -589,6 +592,18 @@ func configWatchDir(garden, selected string) string {
 	return filepath.Join(garden, rel)
 }
 
+// Check a file or directory against the scan rules. Keep source static/
+// watched because its files are copied even when excluded from content.
+func (s *Server) excludedWatchPath(rel, dir string) (bool, error) {
+	if isStaticTree(rel) {
+		return false, nil
+	}
+	if content.IsExcluded(rel, s.ignore) {
+		return true, nil
+	}
+	return s.builder.IsOutputPath(dir)
+}
+
 // refreshWatches runs at startup and on the watcher goroutine after a
 // successful config rebuild. Rules apply to both files and whole subtrees.
 func (s *Server) refreshWatches(garden string, cfg *config.Config) error {
@@ -600,7 +615,14 @@ func (s *Server) refreshWatches(garden string, cfg *config.Config) error {
 	configDir := configWatchDir(garden, s.builder.ConfigPath())
 	for _, dir := range s.watcher.WatchList() {
 		rel, err := filepath.Rel(garden, dir)
-		if err != nil || dir == configDir || isStaticTree(rel) || !content.IsExcluded(rel, ignore) {
+		if err != nil || dir == configDir {
+			continue
+		}
+		excluded, err := s.excludedWatchPath(rel, rel)
+		if err != nil {
+			return err
+		}
+		if !excluded {
 			continue
 		}
 		if err := s.watcher.Remove(dir); err != nil && !errors.Is(err, fsnotify.ErrNonExistentWatch) {
@@ -626,11 +648,15 @@ func (s *Server) addWatchDirs(garden, root string) error {
 			return nil
 		}
 
-		// Prune exactly what the content scan prunes. static/ is the one
-		// reserved tree still worth watching: its files are copied into the
-		// site, so edits there must trigger a rebuild.
-		rel, relErr := filepath.Rel(garden, path)
-		if relErr == nil && !isStaticTree(rel) && content.IsExcluded(rel, s.ignore) {
+		rel, err := filepath.Rel(garden, path)
+		if err != nil {
+			return err
+		}
+		excluded, err := s.excludedWatchPath(rel, rel)
+		if err != nil {
+			return err
+		}
+		if excluded {
 			return filepath.SkipDir
 		}
 
