@@ -136,3 +136,38 @@ func TestNativePaddedFrontmatterPublication(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeMisplacedPublicationFlags(t *testing.T) {
+	dir := newTestProject(t)
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org"
+	b := New(cfg, Options{Strict: true, Offline: true})
+	file := filepath.Join(dir, "hidden.md")
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(s+"\n---\nPrivate text"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("---\ndraft: true")
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"draft: true", "publish: false"} {
+		write("\n---\n" + flag)
+		_, incrementalErr := b.RebuildIncremental(file, ChangeModify)
+		_, fullErr := b.Build()
+		for _, err := range []error{incrementalErr, fullErr} {
+			if err == nil || !strings.Contains(err.Error(), "hidden.md") || !strings.Contains(err.Error(), "line 2") {
+				t.Fatalf("expected filename and line for %s, got %v", flag, err)
+			}
+		}
+		if _, err := os.Stat("_site/hidden/index.html"); !os.IsNotExist(err) {
+			t.Fatalf("misplaced block created a page: %v", err)
+		}
+		for _, path := range []string{"search-index.json", "graph.json", "feed.xml", "sitemap.xml"} {
+			assertFileNotContains(t, filepath.Join("_site", path), "/hidden/", "Private text")
+		}
+		assertFileContains(t, "_site/note/index.html", "hello")
+	}
+}
