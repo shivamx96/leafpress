@@ -111,6 +111,16 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 	writePreview(`{"site":{"title":"Preview"},"build":{"ignore":["notes/**"]}}`)
 	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port), "--config", preview, "--offline", "--verbose")
 	serve.Dir, serve.Stdout, serve.Stderr = garden, logFile, logFile
+	// A logical working directory that is itself a link must not hide
+	// the garden from the initial scan or subsequent note events.
+	if runtime.GOOS != "windows" {
+		alias := filepath.Join(t.TempDir(), "garden-link")
+		if err := os.Symlink(garden, alias); err != nil {
+			t.Fatal(err)
+		}
+		serve.Dir = alias
+		serve.Env = append(os.Environ(), "PWD="+alias)
+	}
 	if err := serve.Start(); err != nil {
 		t.Fatal(err)
 	}

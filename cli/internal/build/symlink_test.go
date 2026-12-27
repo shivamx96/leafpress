@@ -178,3 +178,32 @@ func TestBuildRejectsNonRegularStyleCSS(t *testing.T) {
 		t.Fatalf("a style.css directory should fail the build, got: %v", err)
 	}
 }
+
+func TestNativeBuildThroughSymlinkedRoot(t *testing.T) {
+	root := newTestProject(t)
+	alias := filepath.Join(t.TempDir(), "shortcut")
+	linkOrSkip(t, root, alias)
+	buildSite := func() {
+		t.Helper()
+		if _, err := New(config.Default(), Options{Strict: true}).Build(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	buildSite()
+	index, err := os.ReadFile("_site/search-index.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(alias)
+	t.Setenv("PWD", alias)
+	buildSite()
+	assertFileContains(t, "_site/note/index.html", "hello")
+	assertFileContains(t, "_site/search-index.json", string(index))
+}
+
+func TestNativeRejectUndescendableGardenRoot(t *testing.T) {
+	root := newTestProject(t)
+	if dir, err := resolveGardenRoot(filepath.Join(root, "note.md")); err == nil {
+		t.Fatalf("accepted a file as the garden root: %s", dir)
+	}
+}

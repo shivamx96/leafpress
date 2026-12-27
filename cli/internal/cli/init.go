@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shivamx96/leafpress/cli/internal/build"
 	"github.com/shivamx96/leafpress/core/config"
 	"github.com/spf13/cobra"
 )
@@ -22,7 +23,7 @@ If no markdown files exist, creates a sample index.md.`,
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
-	cwd, err := os.Getwd()
+	cwd, err := build.GardenRoot()
 	if err != nil {
 		return fmt.Errorf("failed to get current directory: %w", err)
 	}

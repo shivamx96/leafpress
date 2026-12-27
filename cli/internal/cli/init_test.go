@@ -121,3 +121,22 @@ func TestInitGardenBuildsInStrictMode(t *testing.T) {
 		t.Fatalf("strict build did not publish the starter home: %v", err)
 	}
 }
+
+func TestNativeInitPreservesHomeThroughLinkedRoot(t *testing.T) {
+	root := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "garden")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	t.Chdir(alias)
+	t.Setenv("PWD", alias)
+	if err := os.WriteFile("index.md", []byte("Existing introduction"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile("index.md"); err != nil || string(data) != "Existing introduction" {
+		t.Fatalf("existing homepage changed: %s, %v", data, err)
+	}
+}

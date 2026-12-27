@@ -3,7 +3,10 @@ title: "CLI Reference"
 date: 2026-11-26
 ---
 
-Run commands from your garden directory. Use `leafpress --help` or
+Run commands from your garden directory. You can enter it through a
+symbolic link or a Windows directory junction. Initialization, builds and
+preview use the same garden root.
+Use `leafpress --help` or
 `leafpress <command> --help` for help for your installed version.
 
 ## Commands

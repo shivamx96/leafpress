@@ -76,12 +76,51 @@ type Builder struct {
 	siteData       templates.SiteData
 }
 
+// GardenRoot resolves a link used to enter the garden. Walk and WalkDir
+// otherwise see the link itself and never descend into the project. Leave
+// symlinks inside the tree subject to the usual scanner and asset rules.
+func GardenRoot() (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return resolveGardenRoot(cwd)
+}
+
+func resolveGardenRoot(cwd string) (string, error) {
+	// Only return a path WalkDir can actually descend into. On Windows a
+	// junction is irregular, so EvalSymlinks alone can leave it unresolved.
+	for range 64 {
+		info, err := os.Lstat(cwd)
+		if err != nil {
+			return "", err
+		}
+		if info.IsDir() {
+			return cwd, nil
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			cwd, err = filepath.EvalSymlinks(cwd)
+		} else {
+			// Readlink also recognizes Windows junctions, whose targets
+			// are absolute. A non-link here must fail before publication.
+			cwd, err = os.Readlink(cwd)
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", fmt.Errorf("too many links resolving garden root %q", cwd)
+}
+
+// RootDir is the same garden path used for scanning and preview events.
+func (b *Builder) RootDir() string { return b.rootDir }
+
 // New creates a new Builder.
 //
 // Explicit navigation labels and paths are escaped here, at the config trust
 // boundary, exactly as the embedded renderer does in resolveConfig.
 func New(cfg *config.Config, opts Options) *Builder {
-	cwd, err := os.Getwd()
+	cwd, err := GardenRoot()
 	watchConfig := opts.ConfigPath != ""
 	if !watchConfig {
 		opts.ConfigPath = "leafpress.json"
