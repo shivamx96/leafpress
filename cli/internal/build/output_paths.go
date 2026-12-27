@@ -1,6 +1,7 @@
 package build
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -39,6 +40,30 @@ func resolveDirectory(root *os.Root, dir string) (string, error) {
 		tail = filepath.Join(filepath.Base(dir), tail)
 	}
 	return filepath.Join(".", tail), nil
+}
+
+func isCurrentOutput(root *os.Root, dir, destination string) bool {
+	if dir == destination {
+		return true
+	}
+	// Match a different spelling only on volumes where it is the same
+	// directory. On case-sensitive systems both can be real directories.
+	if strings.EqualFold(dir, destination) {
+		a, errA := root.Stat(dir)
+		b, errB := root.Stat(destination)
+		return errA == nil && errB == nil && os.SameFile(a, b)
+	}
+	return false
+}
+
+func isPreviousOutput(root *os.Root, dir string) (bool, error) {
+	owned, err := outputDirectoryOwned(root, dir)
+	// An irregular marker must prevent replacement of the destination,
+	// but it cannot establish ownership of an ordinary source folder.
+	if errors.Is(err, errInvalidOutputMarker) {
+		return false, nil
+	}
+	return owned, err
 }
 
 // CheckNoteDestination keeps new notes out of the selected output, even

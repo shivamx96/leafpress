@@ -50,6 +50,11 @@ func IsExcluded(relPath string, ignore *IgnoreMatcher) bool {
 
 // Scanner scans the content directory for markdown files
 type Scanner struct {
+	// SkipDir optionally prunes additional directories by garden-relative
+	// path, after reserved paths and ignore rules have been applied.
+	// It runs before any files in the directory are opened or parsed.
+	SkipDir func(relPath string) (bool, error)
+
 	rootDir string
 	ignore  *IgnoreMatcher
 	initErr error
@@ -103,8 +108,19 @@ func (s *Scanner) Scan() ([]*Page, error) {
 			return nil
 		}
 
-		// Only process markdown files
-		if d.IsDir() || filepath.Ext(path) != ".md" {
+		if d.IsDir() {
+			if s.SkipDir != nil {
+				skip, err := s.SkipDir(relPath)
+				if err != nil {
+					return fmt.Errorf("inspect directory %q: %w", relPath, err)
+				}
+				if skip {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+		if filepath.Ext(path) != ".md" {
 			return nil
 		}
 

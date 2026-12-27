@@ -249,6 +249,32 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 	// Scan content
 	t0 = time.Now()
 	scanner := content.NewScanner(b.rootDir, b.cfg.Build.Ignore)
+	// The final directory remains in place until publication. Exclude it
+	// even when migrating a legacy build that has no ownership marker yet.
+	destination, err := resolveDirectory(outputTx.root, outputTx.finalDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve output directory: %w", err)
+	}
+	scanner.SkipDir = func(rel string) (bool, error) {
+		if isCurrentOutput(outputTx.root, rel, destination) {
+			return true, nil
+		}
+		owned, err := isPreviousOutput(outputTx.root, rel)
+		if err != nil || !owned {
+			return false, err
+		}
+		// A hidden marker can outlive a site when a folder is repurposed.
+		// Warn without parsing or publishing the possible source material.
+		note, err := firstOutputNote(outputTx.root, rel)
+		if err != nil {
+			return false, err
+		}
+		if note != "" {
+			fmt.Printf("  warning: skipping Markdown file %q in previous output marked by %q; move notes to a source folder\n", note, filepath.Join(rel, outputOwnershipMarker))
+			stats.WarningCount++
+		}
+		return true, nil
+	}
 	pages, err := scanner.Scan()
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan content: %w", err)
@@ -715,6 +741,8 @@ func inspectOutputDirectory(root *os.Root, outputDir string) (bool, error) {
 	}
 }
 
+var errInvalidOutputMarker = errors.New("ownership marker is not a regular file")
+
 func outputDirectoryOwned(root *os.Root, outputDir string) (bool, error) {
 	marker := filepath.Join(outputDir, outputOwnershipMarker)
 	info, err := root.Lstat(marker)
@@ -725,7 +753,10 @@ func outputDirectoryOwned(root *os.Root, outputDir string) (bool, error) {
 		return false, err
 	}
 	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf("ownership marker is not a regular file")
+		return false, errInvalidOutputMarker
+	}
+	if info.Size() != int64(len(outputOwnershipContent)) {
+		return false, nil
 	}
 	data, err := root.ReadFile(marker)
 	if err != nil {

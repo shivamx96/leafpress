@@ -1,6 +1,7 @@
 package content
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -66,5 +67,31 @@ func TestIsExcluded(t *testing.T) {
 
 	if IsExcluded(".", nil) || IsExcluded("", nil) {
 		t.Error("the garden root is not excluded")
+	}
+}
+
+func TestScannerPrunesDirectoriesBeforeParsing(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"generated", "ignored", "static"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, dir, "bad.md"), []byte("---\ntitle: [\n---\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scanner := NewScanner(root, []string{"ignored"})
+	scanner.SkipDir = func(rel string) (bool, error) {
+		if rel != "generated" {
+			t.Fatalf("unexpected directory %q", rel)
+		}
+		return true, nil
+	}
+	if pages, err := scanner.Scan(); err != nil || len(pages) != 0 {
+		t.Fatalf("scan = %v, %v", pages, err)
+	}
+	scanner.SkipDir = func(string) (bool, error) { return false, os.ErrPermission }
+	if _, err := scanner.Scan(); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("wanted directory error, got %v", err)
 	}
 }
