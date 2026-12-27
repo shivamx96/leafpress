@@ -295,7 +295,7 @@ func Render(in *Input) (*Output, error) {
 		}
 		// Pin the auto-generated SEO description to an escaped value.
 		// Page.SEODescription derives it from HTMLContent via PlainContent,
-		// which runs html.UnescapeString — that would resurrect quotes and
+		// which decodes HTML entities — that would resurrect quotes and
 		// angle brackets from body text right before the value is placed in
 		// meta attributes by text/template.
 		if p.Description == "" {

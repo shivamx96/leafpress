@@ -1943,7 +1943,7 @@ func (b *Builder) generateJSONFiles(pages []*content.Page, genGraph, genSearch b
 
 // pinSEODescriptions freezes the auto-generated description to an escaped
 // value. Page.SEODescription otherwise derives it from HTMLContent through
-// PlainContent, which runs html.UnescapeString and would hand quotes and
+// PlainContent, which decodes HTML entities and would hand quotes and
 // angle brackets from body text straight to a meta attribute. Mirrors the
 // same pin in the embedded renderer.
 func pinSEODescriptions(pages []*content.Page) {

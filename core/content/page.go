@@ -2,14 +2,12 @@ package content
 
 import (
 	"fmt"
-	"html"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
-)
 
-var htmlTagRegex = regexp.MustCompile(`<[^>]*>`)
+	xhtml "golang.org/x/net/html"
+)
 
 // Page represents a content page
 type Page struct {
@@ -143,13 +141,61 @@ func (p *Page) DisplayDateISO() string {
 	return p.Date.Format("2006-01-02")
 }
 
-// PlainContent returns content with HTML tags stripped for search indexing
+// skipElement consumes a matched start tag's contents and closing tag.
+// Nested elements of the same name need their own closing tag.
+func skipElement(z *xhtml.Tokenizer, tag string) {
+	for depth := 1; depth > 0; {
+		switch z.Next() {
+		case xhtml.ErrorToken:
+			return
+		case xhtml.StartTagToken:
+			if name, _ := z.TagName(); string(name) == tag {
+				depth++
+			}
+		case xhtml.EndTagToken:
+			if name, _ := z.TagName(); string(name) == tag {
+				depth--
+			}
+		}
+	}
+}
+
+// renderedText preserves word boundaries across inline formatting. The
+// tokenizer decodes text entities once, including escaped author HTML.
+func renderedText(source string) string {
+	z := xhtml.NewTokenizer(strings.NewReader(source))
+	var text strings.Builder
+	for {
+		kind := z.Next()
+		switch kind {
+		case xhtml.ErrorToken:
+			return text.String()
+		case xhtml.TextToken:
+			text.Write(z.Text())
+		case xhtml.StartTagToken, xhtml.EndTagToken, xhtml.SelfClosingTagToken:
+			name, _ := z.TagName()
+			// Omit footnote numbers and return arrows but keep the note text
+			// searchable. Ordinary superscripts such as powers still carry meaning.
+			if kind == xhtml.StartTagToken && string(name) == "a" {
+				if role, _ := tokenAttribute(z, "role"); role == "doc-noteref" || role == "doc-backlink" {
+					skipElement(z, "a")
+					continue
+				}
+			}
+
+			switch string(name) {
+			case "address", "article", "aside", "blockquote", "br", "caption", "dd", "details", "div", "dl", "dt",
+				"fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+				"hr", "img", "li", "main", "nav", "ol", "p", "pre", "section", "summary", "table", "td", "th", "tr", "ul":
+				text.WriteByte(' ')
+			}
+		}
+	}
+}
+
+// PlainContent returns normalized text for search and automatic descriptions.
 func (p *Page) PlainContent() string {
-	plain := htmlTagRegex.ReplaceAllString(p.HTMLContent, " ")
-	// Decode HTML entities (e.g., &amp; -> &, &#34; -> ")
-	plain = html.UnescapeString(plain)
-	// Normalize whitespace
-	plain = strings.Join(strings.Fields(plain), " ")
+	plain := strings.Join(strings.Fields(renderedText(p.HTMLContent)), " ")
 	// Limit to ~5000 chars for search index size
 	plain, _ = truncateRunes(plain, 5000)
 	return plain

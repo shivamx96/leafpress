@@ -27,3 +27,39 @@ func TestNormalizeTagsDeduplicatesCaseVariants(t *testing.T) {
 		t.Fatalf("NormalizeTags = %v, want %v", got, want)
 	}
 }
+
+func TestRenderedFootnoteMarkers(t *testing.T) {
+	const md = "Growth hit 2024[^1] levels, says CO[^2]. Again[^1].\n\n[^1]: First note.\n[^2]: Second note."
+	const want = "Growth hit 2024 levels, says CO. Again. First note. Second note."
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		html, err := r.Render(md)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Page{HTMLContent: html}
+		if got := p.PlainContent(); got != want || p.SEODescription() != want || CountWords(html) != len(strings.Fields(want)) {
+			t.Errorf("footnote text %q, want %q, HTML %s", got, want, html)
+		}
+	}
+}
+
+func TestRenderedTextBoundaries(t *testing.T) {
+	for _, tc := range []struct{ source, want string }{
+		{"<p>x<sup>2</sup> and <a href='/'>2024</a>.</p>", "x2 and 2024."},
+		{"<p>foo<strong>bar</strong>baz and H<sub>2</sub>O.</p>", "foobarbaz and H2O."},
+		{"<p>a<em>b</em>, <code>x</code>!</p><div>c<br/>d</div>", "ab, x! c d"},
+		{`<p><a title="a > b">A</a>&amp;B &#x3C;sub&#x3E;&amp;lt;</p>`, "A&B <sub>&lt;"},
+		{"<ul><li>α</li><li>β</li></ul><table><tr><td>x</td><td>y</td></tr></table>", "α β x y"},
+	} {
+		p := Page{HTMLContent: tc.source}
+		if got := p.PlainContent(); got != tc.want || p.SEODescription() != tc.want {
+			t.Errorf("text %q, want %q", got, tc.want)
+		}
+		if got := CountWords(tc.source); got != len(strings.Fields(tc.want)) {
+			t.Errorf("word count for %q = %d", tc.source, got)
+		}
+	}
+	if CountWords(strings.Repeat("word ", 2000)) != 2000 {
+		t.Error("word count truncated at search limit")
+	}
+}

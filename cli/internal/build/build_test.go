@@ -1216,3 +1216,31 @@ func TestIndexOnlySearchFile(t *testing.T) {
 		t.Fatalf("search file = %s, %v", data, err)
 	}
 }
+
+func TestFootnoteMarkersInExcerpts(t *testing.T) {
+	newTestProject(t)
+	if err := os.WriteFile("year.md", []byte("In 2024[^1].\n\n[^1]: Source."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org"
+	if _, err := New(cfg, Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/year/index.html", `name="description" content="In 2024. Source."`, `class="footnote-ref"`)
+	for _, file := range []string{"_site/search-index.json", "_site/feed.xml"} {
+		assertFileContains(t, file, "In 2024. Source.")
+	}
+}
+
+func TestFormattedTextInSearchAndDescription(t *testing.T) {
+	newTestProject(t)
+	if err := os.WriteFile("note.md", []byte("foo**bar**baz and H<sub>2</sub>O."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/search-index.json", "foobarbaz and H2O.")
+	assertFileContains(t, "_site/note/index.html", `name="description" content="foobarbaz and H2O."`)
+}

@@ -17,14 +17,9 @@ const (
 
 var imgTagRegex = regexp.MustCompile(`<img\s`)
 
-// CountWords counts words in HTML content by stripping tags first
+// CountWords uses the same word boundaries as search, without truncation.
 func CountWords(htmlContent string) int {
-	// Strip HTML tags (uses pre-compiled htmlTagRegex from page.go)
-	plain := htmlTagRegex.ReplaceAllString(htmlContent, " ")
-
-	// Normalize whitespace and split
-	words := strings.Fields(plain)
-	return len(words)
+	return len(strings.Fields(renderedText(htmlContent)))
 }
 
 // CountImages counts the number of <img> tags in HTML content
