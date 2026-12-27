@@ -32,7 +32,8 @@ func ValidateEverythingRoutes(pages []*content.Page, nav config.Navigation) erro
 func EverythingPages(pages []*content.Page, nav config.Navigation) []*content.Page {
 	result := make([]*content.Page, 0, len(pages))
 	for _, page := range pages {
-		if page.IsIndex {
+		// A root index.md has the home route but is otherwise a normal note.
+		if page.IsIndex || page.Slug == "" {
 			continue
 		}
 		excluded := false
