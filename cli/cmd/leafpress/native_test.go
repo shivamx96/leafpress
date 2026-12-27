@@ -109,7 +109,7 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		}
 	}
 	writePreview(`{"site":{"title":"Preview"},"build":{"ignore":["notes/**"]}}`)
-	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port), "--config", preview, "--offline")
+	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port), "--config", preview, "--offline", "--verbose")
 	serve.Dir, serve.Stdout, serve.Stderr = garden, logFile, logFile
 	if err := serve.Start(); err != nil {
 		t.Fatal(err)
@@ -166,6 +166,19 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor("filesystem edit to rebuild the served page", func() bool { return hasPage("notes/native-page/", "Native watcher refreshed") })
+
+	// An unresolved link introduced by an edit should identify the
+	// source and target even without a full rebuild.
+	if err := os.WriteFile(note, []byte("# Native watcher refreshed\n\n[[missing-preview]]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("incremental warning", func() bool {
+		data, _ := os.ReadFile(logPath)
+		return strings.Contains(string(data), filepath.Join("notes", "native-page.md")+": broken link: [[missing-preview]]")
+	})
+	if output := fail("build", "--strict", "--config", preview); !strings.Contains(output, "native-page.md: broken link: [[missing-preview]]") {
+		t.Fatalf("strict build missing warning: %s", output)
+	}
 
 	// Ctrl+C is a normal way to stop the preview. Windows cannot deliver an
 	// interrupt to a child process, so the shutdown path is covered there by

@@ -255,16 +255,8 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 
 	// Render markdown to HTML
 	t0 = time.Now()
-	warnings := content.RenderPages(pages, b.cfg.Features.Wikilinks, b.linkResolver, basePath)
-	pinSEODescriptions(pages)
+	stats.WarningCount += b.renderMarkdown(pages, basePath)
 	b.logTiming("markdown", time.Since(t0))
-	stats.WarningCount += len(warnings)
-
-	if b.opts.Verbose || b.opts.Strict {
-		for _, w := range warnings {
-			fmt.Printf("  warning: %s\n", w)
-		}
-	}
 
 	// Generate site data. Navigation is resolved by the shared builder so the
 	// CLI and renderer produce identical nav from identical config.
@@ -732,10 +724,24 @@ const (
 	ChangeRename
 )
 
+// renderMarkdown reports the same diagnostics for initial builds, edits,
+// and notes whose links stop resolving when another page disappears.
+func (b *Builder) renderMarkdown(pages []*content.Page, basePath string) int {
+	warnings := content.RenderPages(pages, b.cfg.Features.Wikilinks, b.linkResolver, basePath)
+	pinSEODescriptions(pages)
+	if b.opts.Verbose || b.opts.Strict {
+		for _, warning := range warnings {
+			fmt.Printf("  warning: %s\n", warning)
+		}
+	}
+	return len(warnings)
+}
+
 // IncrementalStats contains incremental build statistics
 type IncrementalStats struct {
 	PagesRebuilt   int
 	TagsRebuilt    int
+	WarningCount   int
 	FullRebuild    bool
 	ReloadedConfig *config.Config // Set only after successfully publishing a config change.
 }
@@ -763,11 +769,13 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 			return nil, fmt.Errorf("failed to reload config %q: %w", b.ConfigPath(), err)
 		}
 		next := New(cfg, b.opts)
-		if _, err := next.Build(); err != nil {
+		full, err := next.Build()
+		if err != nil {
 			return nil, err
 		}
 		*b = *next
 		stats.ReloadedConfig = cfg
+		stats.WarningCount = full.WarningCount
 		stats.FullRebuild = true
 		return stats, nil
 	}
@@ -775,9 +783,11 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 	// A rename event only gives us the old path. Rescan both sides together
 	// so a moved note can retain its slug without colliding with its old entry.
 	if b.pages == nil || changeType == ChangeRename {
-		if _, err := b.Build(); err != nil {
+		full, err := b.Build()
+		if err != nil {
 			return nil, err
 		}
+		stats.WarningCount = full.WarningCount
 		stats.FullRebuild = true
 		return stats, nil
 	}
@@ -981,8 +991,7 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 			pagesToRender = append(pagesToRender, page)
 		}
 	}
-	content.RenderPages(pagesToRender, b.cfg.Features.Wikilinks, b.linkResolver, b.siteData.BasePath)
-	pinSEODescriptions(pagesToRender)
+	stats.WarningCount = b.renderMarkdown(pagesToRender, b.siteData.BasePath)
 	b.logTiming("markdown", time.Since(t0))
 
 	// Render the affected pages
@@ -1070,8 +1079,7 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 
 	// Removing a page can break any title/slug alias and changes automatic
 	// navigation. Re-render all remaining pages with the new resolver.
-	content.RenderPages(b.pages, b.cfg.Features.Wikilinks, b.linkResolver, b.siteData.BasePath)
-	pinSEODescriptions(b.pages)
+	stats.WarningCount = b.renderMarkdown(b.pages, b.siteData.BasePath)
 	for _, page := range b.pages {
 		if page.IsIndex {
 			if err := b.renderSectionIndex(page, b.pages, b.siteData); err != nil {
