@@ -905,7 +905,7 @@ func TestBuildEmitsSearchIndexWhenSearchUIDisabled(t *testing.T) {
 
 func TestBuildGraphEdgesDoNotDependOnBacklinks(t *testing.T) {
 	dir := newTestProject(t)
-	if err := os.WriteFile(filepath.Join(dir, "note.md"), []byte("# Note\n\n[[other]] and [[Other]]\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "note.md"), []byte("# Note\n\n[[other]] and [[Other]] and [[Note]]\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "other.md"), []byte("# Other\n\nbody\n"), 0644); err != nil {
