@@ -709,3 +709,32 @@ func TestIncrementalNotFoundNavigation(t *testing.T) {
 		})
 	}
 }
+
+func TestSubscriptInFullAndIncrementalBuilds(t *testing.T) {
+	dir := newTestProject(t)
+	path := filepath.Join(dir, "note.md")
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(s), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("H~2~O ~~old~~")
+	cfg := config.Default()
+	if _, err := New(cfg, Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "H<del>2</del>O <del>old</del>")
+	cfg.Features.Subscript = true
+	b := New(cfg, Options{})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "H<sub>2</sub>O <del>old</del>")
+	write("CO~2~")
+	if _, err := b.RebuildIncremental(path, ChangeModify); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "CO<sub>2</sub>", `name="description" content="CO2"`)
+	assertFileContains(t, "_site/search-index.json", "CO2")
+}
