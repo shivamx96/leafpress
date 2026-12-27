@@ -266,7 +266,22 @@ func TestMisplacedPublicationFrontmatter(t *testing.T) {
 			t.Errorf("misplaced %q: %v", flags, err)
 		}
 	}
+	for _, block := range []string{
+		"title: Weekly: review\ndraft: true\n---",
+		"title: @home plan\npublish: false\n---",
+		"draft: true\n",
+		"draft: false\ndraft: true\n---",
+		"title: [broken\n\"publish\": false\n---",
+		"title: [broken\n'draft' : true\n---",
+	} {
+		if _, _, err := ParseFrontmatter("\n---\n" + block + "\nPrivate text"); err == nil || !strings.Contains(err.Error(), "line 2") {
+			t.Errorf("malformed misplaced block %q: %v", block, err)
+		}
+	}
 	for _, md := range []string{
+		"\n---\nText\n\ndraft: true",
+		"\n---\n```yaml\ndraft: true\n```\n---",
+		"\n---\nexample: |\n  publish: false\ntitle: [broken\n---",
 		"", "\n \t\n", "\n---\nNormal text", "\n---\nText\n---\nMore",
 		"Intro\n\n---\ndraft: true\n---", "\n---\nexample: |\n  publish: false\n---",
 		"\n```yaml\n---\npublish: false\n---\n```", "\n---\ntitle: Ordinary\n---",

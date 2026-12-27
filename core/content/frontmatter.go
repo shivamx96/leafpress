@@ -39,6 +39,36 @@ func isFrontmatterDelimiter(line string) bool {
 	return strings.TrimRight(line, " \t") == "---"
 }
 
+// hasMisplacedPublicationFlags distinguishes a leading horizontal rule from
+// an attempted publication block. A broken title or a duplicate key must
+// not cause an otherwise obvious draft to become public.
+func hasMisplacedPublicationFlags(block string, closed bool) bool {
+	var flags struct {
+		Draft   yaml.Node `yaml:"draft"`
+		Publish yaml.Node `yaml:"publish"`
+	}
+	if err := yaml.Unmarshal([]byte(block), &flags); err == nil {
+		return flags.Draft.Kind != 0 || flags.Publish.Kind != 0
+	}
+	// Malformed YAML has no reliable parse tree. Only recognize unindented
+	// keys, and stop before a fenced example or a later Markdown paragraph.
+	for line := range strings.SplitSeq(block, "\n") {
+		text := strings.TrimSpace(line)
+		if (!closed && text == "") || strings.HasPrefix(text, "```") || strings.HasPrefix(text, "~~~") {
+			break
+		}
+		key, _, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		switch strings.TrimRight(key, " \t") {
+		case "draft", "'draft'", `"draft"`, "publish", "'publish'", `"publish"`:
+			return true
+		}
+	}
+	return false
+}
+
 // ParseFrontmatter extracts frontmatter and content from markdown
 func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	// A UTF-8 byte-order mark precedes the delimiter, including on drafts.
@@ -83,13 +113,7 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 
 	fmContent := strings.Join(fmLines, "\n")
 	if openingLine > 1 {
-		// A thematic break followed by prose is ordinary Markdown. Inspect
-		// only top-level YAML keys, never examples nested in a value.
-		var flags struct {
-			Draft   yaml.Node `yaml:"draft"`
-			Publish yaml.Node `yaml:"publish"`
-		}
-		if yaml.Unmarshal([]byte(fmContent), &flags) == nil && (flags.Draft.Kind != 0 || flags.Publish.Kind != 0) {
+		if hasMisplacedPublicationFlags(fmContent, foundEnd) {
 			return nil, "", fmt.Errorf("line %d: publication frontmatter must start on the first line; remove leading blank lines", openingLine)
 		}
 		return &Frontmatter{}, content, nil
