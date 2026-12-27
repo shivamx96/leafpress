@@ -838,3 +838,21 @@ func TestRenderPagesAttributesWarningsToTheirSources(t *testing.T) {
 		t.Fatalf("got warnings %q, want %q", got, want)
 	}
 }
+
+func TestAdjacentCalloutsHaveIndependentCodeSpans(t *testing.T) {
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		for _, md := range []string{
+			"> [!note] First\n> left `tick\n> [!tip] Second\n> right tick`",
+			"> [!note] First `\r\n> first body\r\n> [!tip] Second\r\n> right tick`",
+		} {
+			got, _ := r.Render(md)
+			if strings.Count(got, `class="lp-callout lp-callout-`) != 2 || !strings.Contains(got, "Second</div>") || !strings.Contains(got, "right tick`") {
+				t.Errorf("broken adjacent callouts: %s", got)
+			}
+		}
+		got, _ := r.Render("~~~\n> [!tip] Example\n~~~\n\n`![[img.png]]`\n\n> [!note] Actual\n> ~~~\n> [!tip] Example\n> ~~~")
+		if strings.Count(got, `class="lp-callout lp-callout-`) != 1 || !strings.Contains(got, "<code>![[img.png]]</code>") {
+			t.Errorf("code mistaken for a callout or image: %s", got)
+		}
+	}
+}
