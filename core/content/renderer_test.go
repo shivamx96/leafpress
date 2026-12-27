@@ -900,3 +900,27 @@ func TestYouTubePlayerStart(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomExternalLinkAttributes(t *testing.T) {
+	const link = `<a href="https://example.org" rel="me" target="_self">Profile</a>`
+	got, err := NewRenderer(nil, false, "").Render(link)
+	if err != nil || !strings.Contains(got, link) {
+		t.Fatalf("custom link changed: %s, %v", got, err)
+	}
+}
+
+func TestFormattedExternalLinks(t *testing.T) {
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		got, _ := r.Render("[**bold** and *em*](https://example.org/?x=1&y=2 \"A title\") [`code`](https://example.net) [plain](https://example.com) [**local**](/page/) [![Badge](/pic.png)](https://example.org/image)")
+		for _, want := range []string{`href="https://example.org/?x=1&amp;y=2" target="_blank" rel="noopener" title="A title"><strong>bold</strong> and <em>em</em> ↗</a>`, `<code>code</code> ↗</a>`, `<a href="/page/"><strong>local</strong></a>`, `<a href="https://example.org/image"><img`} {
+			if !strings.Contains(got, want) {
+				t.Errorf("missing %s in %s", want, got)
+			}
+		}
+		for _, attr := range []string{`class="lp-external"`, `target="_blank"`, `rel="noopener"`, "↗"} {
+			if strings.Count(got, attr) != 3 {
+				t.Errorf("expected three %s in %s", attr, got)
+			}
+		}
+	}
+}

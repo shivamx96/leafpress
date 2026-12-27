@@ -134,6 +134,11 @@ without a zone use UTC. English dates such as `Jan 15, 2026` and
 
 All CommonMark syntax works: headings, bold, italic, lists, links, images, code blocks.
 
+External Markdown text links open in a new tab and show an arrow, even
+when their labels use emphasis or inline code. Image links keep their own
+presentation. If you write an HTML link with custom attributes such as
+`rel` or `target`, Leafpress leaves those attributes and the label as written.
+
 Use Tab to reveal a heading link and Enter to follow it.
 Level-two and level-three headings in notes have links even when
 `toc: false` hides the table of contents. The links retain Unicode letters
