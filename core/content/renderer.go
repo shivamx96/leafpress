@@ -54,7 +54,7 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 	rendererOpts := []renderer.Option{
 		html.WithHardWraps(),
 		html.WithXHTML(),
-		renderer.WithNodeRenderers(util.Prioritized(citationRenderer{}, 500)),
+		renderer.WithNodeRenderers(util.Prioritized(citationRenderer{}, 500), util.Prioritized(youTubeRenderer{}, 500)),
 	}
 	if escapeRawHTML {
 		rendererOpts = append(rendererOpts,
@@ -155,6 +155,9 @@ func (r *Renderer) Render(content string) (string, []string) {
 	// Render markdown to HTML
 	source := []byte(processed)
 	document := md.Parser().Parse(gmtext.NewReader(source))
+	if strings.Contains(processed, "youtu") {
+		markYouTubeEmbeds(document, source)
+	}
 	if strings.Contains(processed, ">") {
 		markCitations(document, source)
 	}
@@ -184,8 +187,6 @@ func (r *Renderer) Render(content string) (string, []string) {
 var (
 	obsidianImageRegex = regexp.MustCompile(`!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]`)
 	externalLinkRegex  = regexp.MustCompile(`<a\s+href="(https?://[^"]+)"([^>]*)>([^<]+)</a>`)
-	// YouTube URL patterns for auto-embed
-	youtubeRegex = regexp.MustCompile(`<p>\s*<a[^>]+href="https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/)([\w-]+)[^"]*"[^>]*>[^<]*</a>\s*</p>`)
 	// Mermaid code block detection (Chroma-highlighted or plain)
 	mermaidRegex = regexp.MustCompile(`(?s)<pre[^>]*><code[^>]*class="[^"]*language-mermaid[^"]*"[^>]*>(.*?)</code></pre>|<div class="highlight"><pre[^>]*class="chroma"><code class="language-mermaid"[^>]*>(.*?)</code></pre></div>`)
 	// Callout regex: matches > [!type] or > [!type] title followed by content lines
@@ -526,8 +527,6 @@ func (r *Renderer) processPostMarkdown(html string) string {
 	// In escape mode the diagram source stays HTML-escaped inside the div
 	// (unescaping it would reintroduce live author HTML).
 	result := processMermaidBlocks(html, !r.escapeRawHTML)
-	// Embed YouTube links before processing external links
-	result = processYouTubeEmbeds(result)
 	// Process external links
 	result = r.processExternalLinks(result)
 	// Add lazy loading to images
@@ -628,18 +627,6 @@ func processMermaidBlocks(html string, unescapeEntities bool) string {
 			content = strings.ReplaceAll(content, "&apos;", `'`)
 		}
 		return `<div class="mermaid">` + content + `</div>`
-	})
-}
-
-// processYouTubeEmbeds converts standalone YouTube links into responsive iframes
-func processYouTubeEmbeds(html string) string {
-	return youtubeRegex.ReplaceAllStringFunc(html, func(match string) string {
-		submatches := youtubeRegex.FindStringSubmatch(match)
-		if len(submatches) < 2 {
-			return match
-		}
-		videoID := submatches[1]
-		return `<div class="lp-video"><iframe src="https://www.youtube-nocookie.com/embed/` + videoID + `" frameborder="0" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`
 	})
 }
 

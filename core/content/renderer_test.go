@@ -856,3 +856,28 @@ func TestAdjacentCalloutsHaveIndependentCodeSpans(t *testing.T) {
 		}
 	}
 }
+
+func TestYouTubePreservesLabeledLinks(t *testing.T) {
+	const link = "https://youtu.be/abcdefghijk"
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		for _, label := range []string{"Watch", link, "**Watch**"} {
+			got, _ := r.Render("[" + label + "](" + link + ")")
+			if strings.Contains(got, "<iframe") || !strings.Contains(got, `href="`+link+`"`) {
+				t.Errorf("lost link: %s", got)
+			}
+		}
+		for _, md := range []string{link, link + "/", "<" + link + ">"} {
+			got, _ := r.Render(md)
+			if !strings.Contains(got, "youtube-nocookie.com/embed/abcdefghijk") {
+				t.Errorf("lost embed: %s", got)
+			}
+		}
+		if got, _ := r.Render(link + "/other"); strings.Contains(got, "<iframe") {
+			t.Errorf("unexpected embed for a multi-segment path: %s", got)
+		}
+		got, _ := r.Render("[Watch][video]\n\n[video]: " + link + "\n\n" + link + "\n\n" + link)
+		if strings.Count(got, "<iframe") != 2 || !strings.Contains(got, "Watch") {
+			t.Errorf("unexpected player count: %s", got)
+		}
+	}
+}

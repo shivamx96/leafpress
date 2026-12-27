@@ -293,7 +293,9 @@ Paste a YouTube URL on its own line:
 https://www.youtube.com/watch?v=dQw4w9WgXcQ
 ```
 
-It auto-converts to a responsive embedded player. Links inline with other text are not affected.
+A standalone URL becomes a responsive player. Use a labeled Markdown link
+such as `[Watch the talk](https://youtu.be/abcdefghijk)` to keep a link on
+its own line. URLs within a sentence also stay links.
 
 ### Mermaid Diagrams
 
