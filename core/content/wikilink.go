@@ -149,7 +149,7 @@ var wikiLinkExtractor = goldmark.New(
 // used for rendering.
 func ExtractWikiLinks(content string) []WikiLink {
 	var links []WikiLink
-	document := wikiLinkExtractor.Parser().Parse(text.NewReader([]byte(content)))
+	document := wikiLinkExtractor.Parser().Parse(text.NewReader([]byte(withoutCalloutTitles(content))))
 	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		if entering && node.Kind() == kindWikiLink {
 			links = append(links, node.(*wikiLinkNode).Link)

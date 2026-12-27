@@ -189,7 +189,7 @@ var (
 	// Mermaid code block detection (Chroma-highlighted or plain)
 	mermaidRegex = regexp.MustCompile(`(?s)<pre[^>]*><code[^>]*class="[^"]*language-mermaid[^"]*"[^>]*>(.*?)</code></pre>|<div class="highlight"><pre[^>]*class="chroma"><code class="language-mermaid"[^>]*>(.*?)</code></pre></div>`)
 	// Callout regex: matches > [!type] or > [!type] title followed by content lines
-	calloutStartRegex = regexp.MustCompile(`(?m)^>\s*\[!(\w+)\](?:\s+(.*))?$`)
+	calloutStartRegex = regexp.MustCompile(`(?m)^>[ \t]*\[!(\w+)\](?:[ \t]+(.*))?\r?$`)
 	// Image regex for lazy loading (captures attributes, handles self-closing)
 	imgTagFullRegex = regexp.MustCompile(`<img\s+([^>]*?)\s*/?\s*>`)
 )
@@ -230,6 +230,15 @@ func (r *Renderer) processMedia(md goldmark.Markdown, content string, trusted *t
 	}
 	protected, restoreCode := protectMarkdownCode(md, content)
 	return restoreCode.Replace(r.processObsidianImagesProtected(protected, trusted, restoreCode))
+}
+
+// Callout titles are rendered literally. Keep a blank quote line so a
+// title cannot contribute links or tags, or join two Markdown paragraphs.
+func withoutCalloutTitles(markdown string) string {
+	if !strings.Contains(markdown, "[!") {
+		return markdown
+	}
+	return calloutStartRegex.ReplaceAllString(markdown, ">")
 }
 
 // Only recognize callout headers outside code. Once a callout is extracted,

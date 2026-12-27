@@ -151,7 +151,7 @@ var inlineTagExtractor = goldmark.New(
 // parser keeps code spans, fenced code, raw HTML tags, link destinations, and
 // escaped hashes out of the InlineTag node stream.
 func ExtractInlineTags(markdown string) []string {
-	document := inlineTagExtractor.Parser().Parse(text.NewReader([]byte(markdown)))
+	document := inlineTagExtractor.Parser().Parse(text.NewReader([]byte(withoutCalloutTitles(markdown))))
 	tags := make([]string, 0)
 	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		if entering && node.Kind() == kindInlineTag {
