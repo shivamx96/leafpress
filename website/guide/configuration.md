@@ -333,6 +333,10 @@ If `site.baseURL` is empty, leafpress skips those artifacts and hides the
 RSS icon and feed discovery links. The embedded renderer also returns a
 warning. Set `site.baseURL` to your production URL to enable them.
 
+For a site hosted under a subpath, `https://example.com/garden/` and
+`https://example.com/garden` generate the same URLs. A page at `/note/` has
+the canonical URL `https://example.com/garden/note/` in either case.
+
 ## Custom Head Content
 
 Use `site.headExtra` to inject custom HTML into `<head>`. Useful for analytics,

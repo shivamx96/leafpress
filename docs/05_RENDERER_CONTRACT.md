@@ -105,7 +105,8 @@ inset from the viewport, rather than matching the article container.
 ### `site`
 
 Site identity and SEO. `baseURL` is the site's canonical **absolute** URL
-(scheme + host + optional path). The internal base path used for links is
+(scheme + host + optional path). Trailing slashes are ignored when joining
+page, asset and artifact paths to the base URL. The internal base path used for links is
 derived from its path component — there is no separate path-prefix field, and
 no second URL-shaped key with different meaning. `headExtra` is a trusted
 owner escape hatch injected verbatim into `<head>` (see Trust boundary).
