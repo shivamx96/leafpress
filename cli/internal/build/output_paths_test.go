@@ -52,12 +52,31 @@ func TestBuildSkipsCurrentAndPreviousOutput(t *testing.T) {
 	}
 }
 
+func TestIrregularMarkerDoesNotAuthorizeReplacingOutput(t *testing.T) {
+	newTestProject(t)
+	marker := filepath.Join("_site", outputOwnershipMarker)
+	if err := os.MkdirAll(marker, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(marker, "keep.txt")
+	if err := os.WriteFile(file, []byte("Keep me"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{Offline: true}).Build(); err == nil {
+		t.Fatal("replaced a directory containing an invalid ownership marker")
+	}
+	assertFileContains(t, file, "Keep me")
+}
+
 func TestBuildOnlyPrunesValidOutputMarkers(t *testing.T) {
 	newTestProject(t)
 	for _, dir := range []string{"public", "other", "old"} {
 		if err := os.Mkdir(dir, 0755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Mkdir(filepath.Join("public", outputOwnershipMarker), 0755); err != nil {
+		t.Fatal(err)
 	}
 	for path, body := range map[string]string{
 		"public/source.md":               "Real source",

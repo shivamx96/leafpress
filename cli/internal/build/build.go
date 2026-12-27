@@ -724,6 +724,8 @@ func inspectOutputDirectory(root *os.Root, outputDir string) (bool, error) {
 	}
 }
 
+var errInvalidOutputMarker = errors.New("ownership marker is not a regular file")
+
 func outputDirectoryOwned(root *os.Root, outputDir string) (bool, error) {
 	marker := filepath.Join(outputDir, outputOwnershipMarker)
 	info, err := root.Lstat(marker)
@@ -733,8 +735,10 @@ func outputDirectoryOwned(root *os.Root, outputDir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// A lookalike marker in a source folder must never hide its notes.
-	if !info.Mode().IsRegular() || info.Size() != int64(len(outputOwnershipContent)) {
+	if !info.Mode().IsRegular() {
+		return false, errInvalidOutputMarker
+	}
+	if info.Size() != int64(len(outputOwnershipContent)) {
 		return false, nil
 	}
 	data, err := root.ReadFile(marker)

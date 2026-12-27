@@ -1,6 +1,7 @@
 package build
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -56,7 +57,13 @@ func isOutputDir(root *os.Root, dir, destination string) (bool, error) {
 			return true, nil
 		}
 	}
-	return outputDirectoryOwned(root, dir)
+	owned, err := outputDirectoryOwned(root, dir)
+	// An irregular marker must prevent replacement of the destination,
+	// but it cannot establish ownership of an ordinary source folder.
+	if errors.Is(err, errInvalidOutputMarker) {
+		return false, nil
+	}
+	return owned, err
 }
 
 // CheckNoteDestination keeps new notes out of the selected output, even
