@@ -454,7 +454,7 @@ func TestSiteConfigAndStyleMatchLeafpressSemantics(t *testing.T) {
 	}
 	search := artifact(t, out, "search-index.json")
 	if !strings.Contains(search.Content, `"url": "/notes/alpha/"`) ||
-		!strings.Contains(search.Content, `"content": "Heading See beta ."`) {
+		!strings.Contains(search.Content, `"content": "Heading See beta."`) {
 		t.Errorf("search artifact has unexpected content: %s", search.Content)
 	}
 	if feed := artifact(t, out, "feed.xml"); !strings.Contains(feed.Content, "<title>Configured Garden</title>") ||
@@ -2155,5 +2155,16 @@ func TestLiteralCalloutTitlesDoNotCreateReferences(t *testing.T) {
 	}
 	if len(out.Tags.Pages) != 1 || !strings.Contains(out.Tags.Index, "/tags/onlybody/") {
 		t.Error("only the body should create a tag")
+	}
+}
+
+func TestFormattedTextInSearchAndDescription(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[{"slug":"one","markdown":"foo**bar**baz & H<sub>2</sub>O."}]}}`)
+	var entries []struct{ Content string }
+	if err := json.Unmarshal([]byte(artifact(t, out, "search-index.json").Content), &entries); err != nil || len(entries) != 1 || entries[0].Content != "foobarbaz & H<sub>2</sub>O." {
+		t.Fatalf("search: %+v %v", entries, err)
+	}
+	if !strings.Contains(pageHTML(t, out, "one"), `name="description" content="foobarbaz &amp; H&lt;sub&gt;2&lt;/sub&gt;O."`) {
+		t.Error("formatted or escaped text lost from description")
 	}
 }
