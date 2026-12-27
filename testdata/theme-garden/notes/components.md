@@ -82,6 +82,12 @@ And a plain-text block checks the unhighlighted treatment:
 base -> selected theme -> config -> user CSS
 ```
 
+An unrecognized language falls back to plain code:
+
+```leafpress-example
+a < b && b > c
+```
+
 ## Footnotes
 
 Footnote references should remain legible without interrupting the reading

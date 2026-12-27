@@ -1270,15 +1270,18 @@ const baseTemplate = `<!DOCTYPE html>
       if (document.fonts) document.fonts.ready.then(alignInitialFragment);
 
       // Copy buttons
-      document.querySelectorAll('pre.chroma').forEach(function(pre) {
+      document.querySelectorAll('pre > code').forEach(function(code) {
+        if (code.closest('.mermaid') || code.classList.contains('language-mermaid')) return;
+        var pre = code.parentElement;
+        if (pre.querySelector('.lp-copy-button')) return;
         var button = document.createElement('button');
+        button.type = 'button';
         button.className = 'lp-copy-button';
         button.textContent = 'Copy';
         button.setAttribute('aria-label', 'Copy code to clipboard');
 
         button.addEventListener('click', function() {
-          var code = pre.querySelector('code').textContent;
-          navigator.clipboard.writeText(code).then(function() {
+          navigator.clipboard.writeText(code.textContent).then(function() {
             button.textContent = 'Copied!';
             setTimeout(function() {
               button.textContent = 'Copy';

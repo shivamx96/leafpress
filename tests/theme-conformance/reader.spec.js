@@ -108,3 +108,24 @@ test("mobile dialogs keep focus and return to a visible navigation control", asy
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
 });
+
+test("Copy works for highlighted, plain and unknown code without copying controls", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async value => { window.copiedCode = value; } }
+    });
+  });
+  await page.goto("/classic-base-base/notes/components/");
+  for (const snippet of ["type Theme struct", "base -> selected theme", "a < b && b > c"]) {
+    const pre = page.locator(".lp-content pre").filter({ hasText: snippet });
+    const original = await pre.locator("code").textContent();
+    const copy = pre.getByRole("button", { name: "Copy code to clipboard" });
+    await expect(copy).toHaveCount(1);
+    await copy.focus();
+    await copy.press("Enter");
+    await expect(copy).toHaveText("Copied!");
+    expect(await page.evaluate(() => window.copiedCode)).toBe(original);
+  }
+  await expect(page.locator(".mermaid .lp-copy-button")).toHaveCount(0);
+});

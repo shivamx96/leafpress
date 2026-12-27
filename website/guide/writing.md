@@ -335,6 +335,8 @@ function hello() {
 ````
 
 Hover over the code or use Tab to reveal the Copy button. Press Enter to copy.
+This also works on plain code blocks and when the language is unknown.
+Mermaid diagrams have no Copy button.
 
 ### Footnotes
 
