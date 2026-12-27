@@ -544,37 +544,47 @@ func processImageLinks(input string) string {
 		if kind != xhtml.StartTagToken && kind != xhtml.EndTagToken && kind != xhtml.SelfClosingTagToken {
 			continue
 		}
-		name, more := z.TagName()
+		name, _ := z.TagName()
 		if string(name) == "a" {
-			inLink = kind != xhtml.EndTagToken
+			// A legacy <a name="..."> bookmark is not a link and may
+			// have no closing tag.
+			_, linked := tokenAttribute(z, "href")
+			inLink = kind == xhtml.StartTagToken && linked
 			continue
 		}
 		if inLink || string(name) != "img" || kind == xhtml.EndTagToken {
 			continue
 		}
-		for more {
-			var key, value []byte
-			key, value, more = z.TagAttr()
-			if string(key) != "src" {
-				continue
-			}
-			if src := strings.TrimSpace(string(value)); src != "" {
-				b.WriteString(input[last:start])
-				b.WriteString(`<a class="lp-image-link" href="`)
-				b.WriteString(stdhtml.EscapeString(src))
-				b.WriteString(`" target="_blank" rel="noopener">`)
-				b.WriteString(input[start:offset])
-				b.WriteString(`</a>`)
-				last = offset
-			}
-			break
+		src, _ := tokenAttribute(z, "src")
+		src = strings.TrimSpace(src)
+		if src == "" {
+			continue
 		}
+		b.WriteString(input[last:start])
+		b.WriteString(`<a class="lp-image-link" href="`)
+		b.WriteString(stdhtml.EscapeString(src))
+		b.WriteString(`" target="_blank" rel="noopener">`)
+		b.WriteString(input[start:offset])
+		b.WriteString(`</a>`)
+		last = offset
 	}
 	if last == 0 {
 		return input
 	}
 	b.WriteString(input[last:])
 	return b.String()
+}
+
+func tokenAttribute(z *xhtml.Tokenizer, name string) (string, bool) {
+	for {
+		key, value, more := z.TagAttr()
+		if string(key) == name {
+			return string(value), true
+		}
+		if !more {
+			return "", false
+		}
+	}
 }
 
 // processMermaidBlocks converts mermaid code blocks into divs for client-side rendering

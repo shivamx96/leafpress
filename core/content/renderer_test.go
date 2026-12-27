@@ -785,6 +785,13 @@ func TestImagesWithinLinkLabels(t *testing.T) {
 }
 
 func TestImageLinksRespectRawAnchors(t *testing.T) {
+	for _, bookmark := range []string{`<a name="top"/>`, `<a name="top">`} {
+		got, _ := NewRenderer(nil, false, "").Render(bookmark + "\n\n# Title\n\n![photo](/photo.png)")
+		if !strings.Contains(got, `class="lp-image-link" href="/photo.png"`) {
+			t.Errorf("bookmark %s suppressed a later image link: %s", bookmark, got)
+		}
+	}
+
 	const input = `<A href="/note" title="x > y"><span>See</span> <img src="/photo.png"></A><!-- <a> --><img src="/next.png">`
 	got := processImageLinks(input)
 	if strings.Count(got, "lp-image-link") != 1 || !strings.Contains(got, `lp-image-link" href="/next.png"`) ||
