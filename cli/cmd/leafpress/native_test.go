@@ -102,13 +102,13 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 	// A selected config can live outside the garden. Its directory must
 	// be watched even though the Markdown files live elsewhere.
 	preview := filepath.Join(t.TempDir(), "preview.json")
-	writePreview := func(title string) {
+	writePreview := func(data string) {
 		t.Helper()
-		if err := os.WriteFile(preview, []byte(`{"site":{"title":"`+title+`"}}`), 0644); err != nil {
+		if err := os.WriteFile(preview, []byte(data), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writePreview("Preview")
+	writePreview(`{"site":{"title":"Preview"},"build":{"ignore":["notes/**"]}}`)
 	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port), "--config", preview, "--offline")
 	serve.Dir, serve.Stdout, serve.Stderr = garden, logFile, logFile
 	if err := serve.Start(); err != nil {
@@ -145,8 +145,8 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		return true
 	})
 	client := &http.Client{Timeout: time.Second}
-	hasPage := func(want string) bool {
-		response, err := client.Get(baseURL + "notes/native-page/")
+	hasPage := func(path, want string) bool {
+		response, err := client.Get(baseURL + path)
 		if err != nil {
 			return false
 		}
@@ -154,16 +154,18 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		body, err := io.ReadAll(response.Body)
 		return err == nil && response.StatusCode == http.StatusOK && strings.Contains(string(body), want)
 	}
-	waitFor("published page", func() bool { return hasPage("Native published page") })
-	writePreview("Reloaded preview")
-	waitFor("selected config reload", func() bool { return hasPage("Reloaded preview") })
+	waitFor("published home", func() bool { return hasPage("", "Native garden") })
+	// Removing the ignore rule must install a directory watch as well
+	// as publishing the previously excluded note.
+	writePreview(`{"site":{"title":"Reloaded preview"},"build":{"outputDir":"_preview"}}`)
+	waitFor("selected config reload", func() bool { return hasPage("notes/native-page/", "Reloaded preview") })
 	if err := os.WriteFile(filepath.Join(garden, "leafpress.json"), []byte(`{"build":{"publish":"explicit"}}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(note, []byte("# Native watcher refreshed\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	waitFor("filesystem edit to rebuild the served page", func() bool { return hasPage("Native watcher refreshed") })
+	waitFor("filesystem edit to rebuild the served page", func() bool { return hasPage("notes/native-page/", "Native watcher refreshed") })
 
 	// Ctrl+C is a normal way to stop the preview. Windows cannot deliver an
 	// interrupt to a child process, so the shutdown path is covered there by
