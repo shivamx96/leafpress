@@ -2098,3 +2098,27 @@ func TestBridgeRejectsCanonicallyEquivalentRoutes(t *testing.T) {
 	single := runJSON(t, `{"render":{"slug":"g"},"content":{"pages":[{"slug":"e\u0301clair","title":"Single"}]}}`)
 	pageHTML(t, single, "e\u0301clair")
 }
+
+func TestBridgeCombiningMarksInTags(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[
+		{"slug":"note","markdown":"Tags #हिन्दी and #Cafe\u0301.","tags":["हिन्दी", "Cafe\u0301"]},
+		{"slug":"other","tags":["CAFÉ"]}
+	]}}`)
+	if len(out.Tags.Pages) != 2 || out.Tags.Pages[0].Tag != "café" || out.Tags.Pages[1].Tag != "हिन्दी" {
+		t.Fatalf("expected the full tags, got %s", out.Tags.Index)
+	}
+	page := pageHTML(t, out, "note")
+	if !strings.Contains(page, `href="/tags/caf%C3%A9/"`) || !strings.Contains(page, `href="/tags/café/"`) {
+		t.Error("inline and header links should share the canonical tag URL")
+	}
+	for _, slug := range []string{"note", "other"} {
+		if !strings.Contains(out.Tags.Pages[0].HTML, `href="/`+slug+`/"`) {
+			t.Errorf("missing %s from shared tag page", slug)
+		}
+	}
+	for _, tag := range []string{"हिन्दी", "Cafe\u0301"} {
+		if !strings.Contains(page, ">#"+tag+"</a>") {
+			t.Errorf("inline link did not contain full tag %q", tag)
+		}
+	}
+}

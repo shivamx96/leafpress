@@ -71,7 +71,7 @@ type Builder struct {
 	pagesByPath    map[string]*content.Page   // SourcePath -> Page
 	pagesBySlug    map[string]*content.Page   // Slug -> Page
 	pagesBySection map[string][]*content.Page // Section -> Pages (for fast section lookups)
-	pagesByTag     map[string][]*content.Page // Tag (lowercase) -> Pages (for fast tag lookups)
+	pagesByTag     map[string][]*content.Page // Canonical tag key -> pages
 	linkResolver   *content.LinkResolver      // Cached link resolver
 	siteData       templates.SiteData
 }
@@ -301,7 +301,7 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 	b.pagesBySection = buildSectionIndex(pages)
 
 	// Build tag index for O(1) lookups
-	b.pagesByTag = buildTagIndex(pages)
+	b.pagesByTag = sitegen.GroupTags(pages)
 
 	// Create link resolver once (reused for backlinks, rendering, graph)
 	b.linkResolver = content.NewLinkResolver(pages)
@@ -1023,15 +1023,15 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 		// Tag listings contain page metadata, so rebuild every listing the old
 		// or new page belongs to even when its tag membership is unchanged.
 		for _, t := range oldPage.Tags {
-			tagsToRebuild[strings.ToLower(t)] = true
+			tagsToRebuild[content.TagKey(t)] = true
 		}
 		for _, t := range changedPage.Tags {
-			tagsToRebuild[strings.ToLower(t)] = true
+			tagsToRebuild[content.TagKey(t)] = true
 		}
 	} else {
 		// All tags are new
 		for _, t := range changedPage.Tags {
-			tagsToRebuild[strings.ToLower(t)] = true
+			tagsToRebuild[content.TagKey(t)] = true
 		}
 	}
 
@@ -1177,7 +1177,7 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 	// Rebuild tag pages that contained this page
 	tagsToRebuild := make(map[string]bool)
 	for _, t := range oldPage.Tags {
-		tagsToRebuild[strings.ToLower(t)] = true
+		tagsToRebuild[content.TagKey(t)] = true
 	}
 	if len(tagsToRebuild) > 0 {
 		if err := b.rebuildTagPages(tagsToRebuild, b.pages); err != nil {
@@ -1329,7 +1329,7 @@ func (b *Builder) rebuildAutoIndex(sectionSlug string, pages []*content.Page) er
 // rebuildTagPages rebuilds specific tag pages
 func (b *Builder) rebuildTagPages(tags map[string]bool, pages []*content.Page) error {
 	// Rebuild the tag index (pages may have changed)
-	b.pagesByTag = buildTagIndex(pages)
+	b.pagesByTag = sitegen.GroupTags(pages)
 
 	tagsDir := filepath.Join(b.outputDir, "tags")
 	if len(b.pagesByTag) == 0 {
@@ -1569,7 +1569,7 @@ func (b *Builder) generateTagPages(pages []*content.Page, siteData templates.Sit
 	tagPages := b.pagesByTag
 	if tagPages == nil {
 		// Fallback: build tag index if not cached
-		tagPages = buildTagIndex(pages)
+		tagPages = sitegen.GroupTags(pages)
 	}
 
 	if len(tagPages) == 0 {
@@ -1979,23 +1979,6 @@ func filterPublishable(pages []*content.Page, mode string, includeDrafts bool) [
 // buildSectionIndex creates a map of section -> pages for O(1) lookups
 func buildSectionIndex(pages []*content.Page) map[string][]*content.Page {
 	index, _ := sitegen.GroupSections(pages)
-	return index
-}
-
-// buildTagIndex creates a map of tag (lowercase) -> pages for O(1) lookups
-func buildTagIndex(pages []*content.Page) map[string][]*content.Page {
-	index := make(map[string][]*content.Page)
-	for _, page := range pages {
-		seen := make(map[string]bool)
-		for _, tag := range page.Tags {
-			tagLower := strings.ToLower(tag)
-			if seen[tagLower] {
-				continue
-			}
-			seen[tagLower] = true
-			index[tagLower] = append(index[tagLower], page)
-		}
-	}
 	return index
 }
 

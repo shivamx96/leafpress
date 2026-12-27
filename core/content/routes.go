@@ -3,7 +3,6 @@ package content
 import (
 	"fmt"
 	"path"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -11,8 +10,6 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 )
-
-var outputTagNameRegex = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
 
 // ValidateSlug checks the shared filesystem and URL contract. Empty denotes
 // the site root. Keep Unicode names, but reject ambiguous URL syntax and names
@@ -139,27 +136,25 @@ func ValidateOutputRoutes(pages []*Page) error {
 		}
 	}
 
-	seenTags := make(map[string]bool)
 	for _, page := range pages {
 		if page == nil {
 			continue
 		}
 		for _, tag := range page.Tags {
-			if !outputTagNameRegex.MatchString(tag) {
-				return fmt.Errorf("%s has invalid tag %q: tags may only contain letters, digits, underscores, and hyphens", pageRouteOwner(page), tag)
+			if !ValidTagName(tag) {
+				return fmt.Errorf("%s has invalid tag %q: tags may only contain letters, numbers, attached combining marks, underscores, and hyphens", pageRouteOwner(page), tag)
 			}
-			tag = strings.ToLower(tag)
-			if seenTags[tag] {
+			tag = TagKey(tag)
+			if tags[tag] {
 				continue
 			}
-			seenTags[tag] = true
 			if err := claim("tags", "generated tag index"); err != nil {
 				return err
 			}
 			if err := claim(path.Join("tags", tag), fmt.Sprintf("generated tag %q", tag)); err != nil {
 				return err
 			}
-			tags[routeKey(tag)] = true
+			tags[tag] = true
 		}
 	}
 

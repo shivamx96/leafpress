@@ -39,7 +39,7 @@ func init() {
 		"footerText":        htmltemplate.HTMLEscapeString,
 		"growthEmoji":       growthEmoji,
 		"growthDescription": growthDescription,
-		"lower":             strings.ToLower,
+		"tagKey":            content.TagKey,
 		"safeHTML":          func(s string) string { return s },
 		"safeCSS":           func(s string) string { return s },
 		"fontPreloads":      fontPreloads,
@@ -2437,7 +2437,7 @@ const pageTemplate = `
       {{if .Page.Tags}}
       <div class="lp-tags">
         {{range .Page.Tags}}
-        <a class="lp-tag" href="{{$.Site.BasePath}}/tags/{{. | lower}}/">#{{.}}</a>
+        <a class="lp-tag" href="{{$.Site.BasePath}}/tags/{{. | tagKey}}/">#{{.}}</a>
         {{end}}
       </div>
       {{end}}
@@ -2537,7 +2537,7 @@ const tagIndexTemplate = `
 
   <div class="lp-tag-cloud">
     {{range .Tags}}
-    <a class="lp-tag-cloud-item" href="{{$.Site.BasePath}}/tags/{{.Name | lower}}/">
+    <a class="lp-tag-cloud-item" href="{{$.Site.BasePath}}/tags/{{.Name | tagKey}}/">
       #{{.Name}} <span class="lp-tag-count">({{.Count}})</span>
     </a>
     {{end}}

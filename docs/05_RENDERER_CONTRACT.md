@@ -384,8 +384,11 @@ Each entry in `content.pages`:
   `seedling` | `budding` | `evergreen`; `readingTime`, when set, overrides the
   computed value and must be positive; timestamps are RFC3339.
 - `tags` supplies explicit page metadata. Inline tags found in `markdown`
-  (for example, `#notes`) are merged into that list case-insensitively; the
-  explicit tag's order and spelling win when both forms name the same tag.
+  (for example, `#notes`) are merged into that list. Tag URLs and grouping
+  use lowercase NFC, so canonically equivalent spellings share one page
+  and feed. The explicit tag's order and spelling win in page metadata.
+  Both forms accept Unicode letters and numbers with attached combining
+  marks, hyphens and underscores.
 
 ## Invariants
 

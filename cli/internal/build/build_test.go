@@ -10,7 +10,6 @@ import (
 
 	"github.com/shivamx96/leafpress/core/assets"
 	"github.com/shivamx96/leafpress/core/config"
-	"github.com/shivamx96/leafpress/core/content"
 )
 
 func readClientScript(t *testing.T, siteDir string) (string, string) {
@@ -960,14 +959,6 @@ func TestBuildIgnoresWikilinksOutsideMarkdownText(t *testing.T) {
 	assertFileNotContains(t, filepath.Join(dir, "_site", "graph.json"), `"source": "note"`)
 }
 
-func TestBuildTagIndexDeduplicatesCaseVariantsPerPage(t *testing.T) {
-	page := &content.Page{Tags: []string{"Go", "go"}}
-	index := buildTagIndex([]*content.Page{page})
-	if got := len(index["go"]); got != 1 {
-		t.Fatalf("go tag page count = %d, want 1", got)
-	}
-}
-
 func TestBuildGeneratesPagesForInlineTags(t *testing.T) {
 	dir := newTestProject(t)
 	if err := os.WriteFile(filepath.Join(dir, "note.md"), []byte("# Note\n\nWorking on #LeafPress and `#ignored`.\n"), 0644); err != nil {
@@ -1138,4 +1129,37 @@ func TestStaticMarkdownDownloadsRemainVerbatim(t *testing.T) {
 			t.Fatalf("download = %q, %v", data, err)
 		}
 	}
+}
+
+func TestNativeUnicodeTagPages(t *testing.T) {
+	dir := newTestProject(t)
+	note := filepath.Join(dir, "note.md")
+	data := "---\ntags: [हिन्दी, Café]\n---\nAlso #हिन्दी and #Cafe\u0301."
+	if err := os.WriteFile(note, []byte(data), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("other.md", []byte("More #cafe\u0301."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.com"
+	b := New(cfg, Options{Offline: true, Strict: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/tags/हिन्दी/index.html", "/note/")
+	assertFileContains(t, "_site/note/index.html", ">#हिन्दी</a>", ">#Cafe\u0301</a>")
+	const tag = "_site/tags/café/"
+	for _, file := range []string{"index.html", "feed.xml"} {
+		assertFileContains(t, tag+file, "/note/", "/other/")
+	}
+	other := filepath.Join(dir, "other.md")
+	if err := os.Remove(other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.RebuildIncremental(other, ChangeDelete); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, tag+"index.html", "/note/")
+	assertFileNotContains(t, tag+"index.html", "/other/")
 }
