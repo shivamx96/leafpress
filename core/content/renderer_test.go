@@ -881,3 +881,22 @@ func TestYouTubePreservesLabeledLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestYouTubePlayerStart(t *testing.T) {
+	for _, tc := range []struct{ link, start string }{
+		{"https://youtu.be/abcdefghijk?t=90", "?start=90"},
+		{"https://www.youtube.com/watch?v=abcdefghijk&t=1m30s&list=unused", "?start=90"},
+		{"https://youtube.com/watch?start=75&v=abcdefghijk", "?start=75"},
+		{"https://youtu.be/abcdefghijk#t=1h2m3s", "?start=3723"},
+		{"https://youtu.be/abcdefghijk?t=-90", ""},
+		{"https://youtu.be/abcdefghijk?t=90oops", ""},
+		{"https://youtu.be/abcdefghijk?t=9999999999999999999999999h", ""},
+	} {
+		for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+			got, _ := r.Render(tc.link)
+			if !strings.Contains(got, `src="https://www.youtube-nocookie.com/embed/abcdefghijk`+tc.start+`"`) || !strings.Contains(got, `title="YouTube video player"`) {
+				t.Errorf("player for %s: %s", tc.link, got)
+			}
+		}
+	}
+}

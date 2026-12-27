@@ -297,6 +297,9 @@ A standalone URL becomes a responsive player. Use a labeled Markdown link
 such as `[Watch the talk](https://youtu.be/abcdefghijk)` to keep a link on
 its own line. URLs within a sentence also stay links.
 
+To start at a specific point, include `?t=90` or `?t=1m30s` on a short
+link, or `&start=90` on a watch URL. Both start at 1 minute 30 seconds.
+
 ### Mermaid Diagrams
 
 Fenced code blocks with the `mermaid` language render as diagrams. Leafpress
