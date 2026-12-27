@@ -35,3 +35,14 @@ func TestEverythingSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestEverythingExcludesBothHomeForms(t *testing.T) {
+	nested := &content.Page{Slug: "notes/index"}
+	for _, isIndex := range []bool{false, true} {
+		pages := []*content.Page{{Slug: "", IsIndex: isIndex}, {Slug: "notes", IsIndex: true}, nested}
+		got := EverythingPages(pages, config.Navigation{Everything: true})
+		if len(got) != 1 || got[0] != nested {
+			t.Errorf("home IsIndex=%v, got %+v", isIndex, got)
+		}
+	}
+}

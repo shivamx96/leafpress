@@ -225,8 +225,9 @@ widths, search stays visible and the remaining tools use the Site menu.
 ```
 
 The Everything index lists published non-index pages across all sections,
-newest `date` first (undated entries last, ties ordered by slug). Home and section
-indexes are omitted. The CLI's `--drafts` preview includes drafts as elsewhere;
+newest `date` first (undated entries last, ties ordered by slug). The home page
+is omitted whether you use `index.md` or `_index.md`. Section indexes are
+also omitted. A nested note such as `notes/index.md` stays in the list. The CLI's `--drafts` preview includes drafts as elsewhere;
 hosted callers supply the published page set. `everythingExclude` defaults to
 an empty list and accepts site-relative page or section paths, matching exact
 paths and their descendants. Exclusions only remove entries from this index;
