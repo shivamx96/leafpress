@@ -252,7 +252,7 @@ func TestGraphEdgesDoNotDependOnBacklinks(t *testing.T) {
 	out := runJSON(t, `{
   "config": {"features": {"graph": true, "backlinks": false}},
   "content": {"pages": [
-    {"slug": "alpha", "title": "Alpha", "markdown": "[[beta]] and [[Beta]]"},
+    {"slug": "alpha", "title": "Alpha", "markdown": "[[beta]] and [[Beta]] and [[Alpha]]"},
     {"slug": "beta", "title": "Beta", "markdown": "Body"}
   ]}
 }`)

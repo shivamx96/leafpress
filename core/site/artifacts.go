@@ -77,7 +77,7 @@ func GraphSearch(
 			})
 			seenTargets := make(map[string]struct{})
 			for _, target := range page.OutLinks {
-				if result := resolver.Resolve(target); result.Page != nil && result.Page != page {
+				if result := resolver.Resolve(target); result.Page != nil && result.Page.Slug != page.Slug {
 					if _, seen := seenTargets[result.Page.Slug]; seen {
 						continue
 					}

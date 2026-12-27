@@ -99,7 +99,7 @@ func TestGraphDeduplicatesResolvedEdges(t *testing.T) {
 		{Slug: "alpha", Title: "Alpha", OutLinks: []string{"beta", "Beta", "alpha"}},
 		{Slug: "beta", Title: "Beta"},
 	}
-	graph, _, err := GraphSearch(pages, content.NewLinkResolver(pages), "", true, false)
+	graph, _, err := GraphSearch(RawPages(pages), content.NewLinkResolver(pages), "", true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
