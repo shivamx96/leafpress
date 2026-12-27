@@ -42,7 +42,7 @@ func resolveDirectory(root *os.Root, dir string) (string, error) {
 }
 
 // CheckNoteDestination keeps new notes out of the selected output, even
-// before the first build, and out of older Leafpress-generated directories.
+// before the first build, older generated directories and public static assets.
 func CheckNoteDestination(root *os.Root, file, output string) error {
 	if err := checkEnclosingGardens(root, file); err != nil {
 		return err
@@ -107,6 +107,14 @@ func checkNoteInGarden(root *os.Root, file, output string) error {
 	dir, err := resolveDirectory(root, filepath.Dir(file))
 	if err != nil {
 		return err
+	}
+	// Reject both a path under static/ and an alias into it. Static
+	// files are copied verbatim regardless of a note's draft flag.
+	for _, candidate := range []string{filepath.Dir(file), dir} {
+		top, _, _ := strings.Cut(filepath.ToSlash(candidate), "/")
+		if strings.EqualFold(top, "static") {
+			return fmt.Errorf("cannot create %q in static assets; files there are public even when marked as drafts", file)
+		}
 	}
 	dest, err := resolveDirectory(root, output)
 	if err != nil {

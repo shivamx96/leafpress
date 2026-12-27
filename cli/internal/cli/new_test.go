@@ -150,3 +150,62 @@ func TestRunNewRejectsWorkingDirectoryInsideOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestRunNewRejectsStaticDrafts(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := runNew(nil, []string{"Static/notes/private"}); err == nil || !strings.Contains(err.Error(), "static") {
+		t.Fatalf("static draft: %v", err)
+	}
+	if _, err := os.Stat("static"); !os.IsNotExist(err) {
+		t.Fatalf("created a directory before rejecting a draft: %v", err)
+	}
+	for _, allowed := range []string{"static-notes/one", "notes/static/two"} {
+		if err := runNew(nil, []string{allowed}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRunNewRejectsAliasIntoStatic(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("static/files", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("static", "files"), "downloads"); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := runNew(nil, []string{"downloads/new/private"}); err == nil || !strings.Contains(err.Error(), "static") {
+		t.Fatalf("static alias: %v", err)
+	}
+	if _, err := os.Stat("static/files/new"); !os.IsNotExist(err) {
+		t.Fatalf("created a directory inside static: %v", err)
+	}
+}
+
+func TestRunNewRejectsWorkingDirectoryInsideStatic(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	if err := os.WriteFile("leafpress.json", []byte(`{"build":{"publish":"explicit"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"static", "static/files", "notes/static"} {
+		cwd := filepath.Join(root, dir)
+		if err := os.MkdirAll(cwd, 0755); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(cwd)
+		err := runNew(nil, []string{"private"})
+		if dir == "notes/static" {
+			if err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), "static") {
+			t.Fatalf("new under %s: %v", dir, err)
+		}
+		if _, err := os.Stat("private.md"); !os.IsNotExist(err) {
+			t.Fatalf("created a draft under %s: %v", dir, err)
+		}
+	}
+}
