@@ -4,6 +4,19 @@ date: 2026-01-06
 toc: false
 ---
 
+## v1.1.6
+*December 27, 2026*
+
+**Local preview now follows your publishing settings when you change configuration.** Previously, editing the default configuration or switching output directories could leave unmarked notes visible in preview even when the selected configuration required explicit publishing.
+
+- `leafpress serve --config` watches the selected file, including files outside the garden. If a reload fails, the last successful preview stays available.
+- Preview switches to a new `build.outputDir` after a successful rebuild. Changing `build.ignore` also updates which folders preview watches for edits.
+- Preview serves pages and assets under the path in `site.baseURL`, such as `/repo/`, and opens dotted slugs such as `/v1.0/`. [Preview guide](/guide/cli/).
+- `leafpress serve --verbose` shows the source note and missing wiki-link target when you edit a note or delete a linked page.
+- Media embeds stay literal in code examples. Filenames containing spaces, `#`, `?` or `%` now produce correctly escaped media URLs.
+- Images and text wrapped in a Markdown link keep the destination you chose.
+- A folder named `index` gets its own section at `/index/`, separate from the home page. You can also set a frontmatter `slug` for filenames with no URL-safe characters, such as `⭐.md`. [Writing guide](/guide/writing/).
+
 ## v1.1.5
 *December 27, 2026*
 
