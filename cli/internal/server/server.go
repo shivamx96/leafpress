@@ -74,15 +74,7 @@ func New(cfg *config.Config, builder *build.Builder, opts Options) *Server {
 // Start runs the development server until ctx is cancelled. A cancelled ctx
 // shuts the server down and returns nil.
 func (s *Server) Start(ctx context.Context) error {
-	// Compile the ignore globs once; Config.Validate has already reported a
-	// malformed pattern, so this is belt and braces.
 	cfg := s.cfg.Load()
-	ignore, err := content.NewIgnoreMatcher(cfg.Build.Ignore)
-	if err != nil {
-		return err
-	}
-	s.ignore = ignore
-
 	// Find available port on the configured interface
 	host := s.opts.Host
 	if host == "" {
@@ -114,18 +106,15 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	defer s.watcher.Close()
 
-	// Add directories to watch
-	cwd, _ := os.Getwd()
-	if err := s.addWatchDirs(cwd); err != nil {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	events := watchEvents(s.watcher)
+	if err := s.refreshWatches(cwd, cfg); err != nil {
 		return fmt.Errorf("failed to set up file watching: %w", err)
 	}
-
-	// Watch the containing directory so editor saves that replace the
-	// config file are detected, even outside the garden or in a hidden dir.
-	if err := s.watcher.Add(filepath.Dir(s.builder.ConfigPath())); err != nil {
-		return fmt.Errorf("watch config directory: %w", err)
-	}
-	go s.watchFiles()
+	go s.watchFiles(events)
 
 	// Set up HTTP handlers
 	mux := http.NewServeMux()
@@ -318,8 +307,43 @@ func (s *Server) notifyClients() {
 	}
 }
 
+// watchEvents keeps draining fsnotify while a build or watch update is in
+// progress. On Windows the same OS thread delivers events and answers Add
+// and Remove requests. If it blocks sending an event, neither can complete.
+// Closing the watcher ends the queue, even when the consumer has stopped.
+func watchEvents(w *fsnotify.Watcher) <-chan fsnotify.Event {
+	events := make(chan fsnotify.Event)
+	go func() {
+		defer close(events)
+		var queue []fsnotify.Event
+		for {
+			var out chan fsnotify.Event
+			var next fsnotify.Event
+			if len(queue) > 0 {
+				out, next = events, queue[0]
+			}
+			select {
+			case event, ok := <-w.Events:
+				if !ok {
+					return
+				}
+				queue = append(queue, event)
+			case err, ok := <-w.Errors:
+				if !ok {
+					return
+				}
+				log.Printf("Watcher error: %v", err)
+			case out <- next:
+				queue[0] = fsnotify.Event{}
+				queue = queue[1:]
+			}
+		}
+	}()
+	return events
+}
+
 // watchFiles watches for file changes and triggers rebuilds
-func (s *Server) watchFiles() {
+func (s *Server) watchFiles(events <-chan fsnotify.Event) {
 	// Keep every path observed during the debounce window. The watcher loop
 	// performs rebuilds serially, and rebuildMu also protects against rebuilds
 	// initiated elsewhere.
@@ -332,7 +356,7 @@ func (s *Server) watchFiles() {
 
 	for {
 		select {
-		case event, ok := <-s.watcher.Events:
+		case event, ok := <-events:
 			if !ok {
 				if timer != nil {
 					timer.Stop()
@@ -371,7 +395,7 @@ func (s *Server) watchFiles() {
 
 			if changeType == build.ChangeCreate {
 				if info, err := os.Stat(event.Name); err == nil && info.IsDir() {
-					if err := s.addWatchDirs(event.Name); err != nil && s.opts.Verbose {
+					if err := s.addWatchDirs(cwd, event.Name); err != nil && s.opts.Verbose {
 						log.Printf("Failed to watch new directory %s: %v", event.Name, err)
 					}
 					continue
@@ -415,12 +439,6 @@ func (s *Server) watchFiles() {
 		case <-timerC:
 			s.rebuildPending(pending)
 			timerC = nil
-
-		case err, ok := <-s.watcher.Errors:
-			if !ok {
-				return
-			}
-			log.Printf("Watcher error: %v", err)
 		}
 	}
 }
@@ -493,8 +511,13 @@ func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeT
 		return false
 	}
 
-	if stats.ReloadedConfig != nil {
-		s.cfg.Store(stats.ReloadedConfig)
+	if cfg := stats.ReloadedConfig; cfg != nil {
+		s.cfg.Store(cfg)
+		if s.watcher != nil {
+			if err := s.refreshWatches(cwd, cfg); err != nil {
+				log.Printf("Failed to refresh file watches: %v", err)
+			}
+		}
 	}
 
 	elapsed := time.Since(start)
@@ -539,8 +562,54 @@ func isStaticTree(relPath string) bool {
 		strings.HasPrefix(relPath, "static"+string(filepath.Separator))
 }
 
-// addWatchDirs recursively adds directories to the watcher
-func (s *Server) addWatchDirs(root string) error {
+// Some backends keep the first path used to watch a directory. Use the
+// garden's spelling even when the config is the only watched file there,
+// so sibling events remain local if an ignore rule is later removed.
+func configWatchDir(garden, selected string) string {
+	dir := filepath.Dir(selected)
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return dir
+	}
+	realGarden, err := filepath.EvalSymlinks(garden)
+	if err != nil {
+		return dir
+	}
+	rel, err := filepath.Rel(realGarden, realDir)
+	if err != nil || !filepath.IsLocal(rel) {
+		// A symlink inside the garden can also point outside it.
+		return realDir
+	}
+	return filepath.Join(garden, rel)
+}
+
+// refreshWatches runs at startup and on the watcher goroutine after a
+// successful config rebuild. Rules apply to both files and whole subtrees.
+func (s *Server) refreshWatches(garden string, cfg *config.Config) error {
+	ignore, err := content.NewIgnoreMatcher(cfg.Build.Ignore)
+	if err != nil {
+		return err
+	}
+	s.ignore = ignore
+	configDir := configWatchDir(garden, s.builder.ConfigPath())
+	for _, dir := range s.watcher.WatchList() {
+		rel, err := filepath.Rel(garden, dir)
+		if err != nil || dir == configDir || isStaticTree(rel) || !content.IsExcluded(rel, ignore) {
+			continue
+		}
+		if err := s.watcher.Remove(dir); err != nil && !errors.Is(err, fsnotify.ErrNonExistentWatch) {
+			log.Printf("Failed to remove watch for %s: %v", dir, err)
+		}
+	}
+	if err := s.addWatchDirs(garden, garden); err != nil {
+		return err
+	}
+	// Watch editor replacements even outside the garden or in an ignored directory.
+	return s.watcher.Add(configDir)
+}
+
+// Evaluate a newly created subtree against the garden's root-relative globs.
+func (s *Server) addWatchDirs(garden, root string) error {
 	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
@@ -554,7 +623,7 @@ func (s *Server) addWatchDirs(root string) error {
 		// Prune exactly what the content scan prunes. static/ is the one
 		// reserved tree still worth watching: its files are copied into the
 		// site, so edits there must trigger a rebuild.
-		rel, relErr := filepath.Rel(root, path)
+		rel, relErr := filepath.Rel(garden, path)
 		if relErr == nil && !isStaticTree(rel) && content.IsExcluded(rel, s.ignore) {
 			return filepath.SkipDir
 		}

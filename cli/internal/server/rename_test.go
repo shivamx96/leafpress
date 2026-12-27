@@ -78,13 +78,13 @@ func TestWatcherRenamesNote(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.watchFiles()
+		s.watchFiles(watchEvents(s.watcher))
 	}()
 	defer func() {
 		s.watcher.Close()
 		<-done
 	}()
-	if err := s.addWatchDirs(root); err != nil {
+	if err := s.addWatchDirs(root, root); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(oldPath, newPath); err != nil {
