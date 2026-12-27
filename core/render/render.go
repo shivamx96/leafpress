@@ -829,10 +829,8 @@ func buildPages(in []InputPage) ([]*content.Page, error) {
 		}
 		seen[slug] = true
 
-		switch ip.Sort {
-		case "", "date", "title", "growth":
-		default:
-			return nil, inputErrorf("pages[%d].sort must be one of date, title, growth; got %q", i, ip.Sort)
+		if err := content.ValidateSort(ip.Sort); err != nil {
+			return nil, inputErrorf("pages[%d].%v", i, err)
 		}
 
 		tags := content.MergeTags(ip.Tags, content.ExtractInlineTags(ip.Markdown))

@@ -150,6 +150,9 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
 	}
 
+	if err := ValidateSort(fm.Sort); err != nil {
+		return nil, "", err
+	}
 	if err := ValidatePageImage(fm.Image); err != nil {
 		return nil, "", fmt.Errorf("image: %w", err)
 	}
@@ -173,6 +176,17 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	body = strings.TrimLeft(body, "\n")
 
 	return fm, body, nil
+}
+
+// ValidateSort checks the section order used by Markdown and JSON pages.
+// An omitted or empty value selects the default date ordering.
+func ValidateSort(value string) error {
+	switch value {
+	case "", "date", "title", "growth":
+		return nil
+	default:
+		return fmt.Errorf("sort must be one of date, title, growth (got %q)", value)
+	}
 }
 
 // ValidatePageImage accepts a local path or an absolute HTTP(S) URL.

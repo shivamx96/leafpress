@@ -124,7 +124,8 @@ without a zone use UTC. English dates such as `Jan 15, 2026` and
 
 ### Section index pages (`_index.md`)
 
-- `sort` — Sort order for the section's page list: `date` (default), `title`, or `growth`
+- `sort` — Use `date` (default), `title`, or `growth` for the section's page
+  list. An unrecognized value stops the build and names the source file.
 - `showList` — Set `false` to hide the page list on a section index (default `true`)
 
 ## Markdown Features
