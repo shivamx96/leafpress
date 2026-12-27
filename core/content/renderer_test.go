@@ -770,3 +770,32 @@ func TestMediaEmbedsInCode(t *testing.T) {
 		})
 	}
 }
+
+func TestImagesWithinLinkLabels(t *testing.T) {
+	const md = "[Logo ![one](/one.png) and **![two](/two.png)**](https://example.org) ![three](/three.png)"
+	for _, r := range []*Renderer{NewRenderer(nil, false, ""), escapingRenderer(nil, false, "")} {
+		got, _ := r.Render(md)
+		if strings.Count(got, "<a ") != 2 || strings.Count(got, "</a>") != 2 ||
+			!strings.Contains(got, `<a href="https://example.org">Logo <img`) ||
+			!strings.Contains(got, `<strong><img src="/two.png"`) ||
+			!strings.Contains(got, `class="lp-image-link" href="/three.png"`) {
+			t.Errorf("expected one author link and one standalone image link, got %s", got)
+		}
+	}
+}
+
+func TestImageLinksRespectRawAnchors(t *testing.T) {
+	for _, bookmark := range []string{`<a name="top"/>`, `<a name="top">`} {
+		got, _ := NewRenderer(nil, false, "").Render(bookmark + "\n\n# Title\n\n![photo](/photo.png)")
+		if !strings.Contains(got, `class="lp-image-link" href="/photo.png"`) {
+			t.Errorf("bookmark %s suppressed a later image link: %s", bookmark, got)
+		}
+	}
+
+	const input = `<A href="/note" title="x > y"><span>See</span> <img src="/photo.png"></A><!-- <a> --><img src="/next.png">`
+	got := processImageLinks(input)
+	if strings.Count(got, "lp-image-link") != 1 || !strings.Contains(got, `lp-image-link" href="/next.png"`) ||
+		!strings.HasPrefix(got, `<A href="/note" title="x > y"><span>See</span> <img src="/photo.png"></A>`) {
+		t.Errorf("unexpected image links: %s", got)
+	}
+}
