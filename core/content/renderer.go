@@ -66,6 +66,7 @@ func (r *Renderer) newGoldmark(escapeRawHTML bool) goldmark.Markdown {
 			util.Prioritized(citationRenderer{}, 500),
 			util.Prioritized(youTubeRenderer{}, 500),
 			util.Prioritized(scripts, 500),
+			util.Prioritized(markParser{}, 500),
 		),
 	}
 	if escapeRawHTML {
@@ -96,7 +97,7 @@ func (r *Renderer) newGoldmark(escapeRawHTML bool) goldmark.Markdown {
 		goldmark.WithExtensions(extensions...),
 		goldmark.WithParserOptions(
 			parser.WithAutoHeadingID(),
-			parser.WithInlineParsers(util.Prioritized(scripts, 400)),
+			parser.WithInlineParsers(util.Prioritized(scripts, 400), util.Prioritized(markParser{}, 400)),
 		),
 		goldmark.WithRendererOptions(rendererOpts...),
 	)

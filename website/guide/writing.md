@@ -175,6 +175,15 @@ single tildes mark a subscript without spaces, just like carets mark a
 superscript. You can combine the two, as in `SO~4~^2-^` for SO₄²⁻.
 Escape a tilde with a backslash to keep it literal.
 
+### Highlighting
+
+Write `==important text==` to highlight a phrase. Keep the markers next
+to the text. You can include **emphasis** or inline code inside a highlight.
+Markers between letters or digits stay literal, as in `a==b and c==d`.
+Leave a space after a closing bracket before starting a highlight. In
+languages written without spaces, put spaces around a highlighted phrase.
+Use `\==literal==` to show the markers.
+
 ### Tables
 
 Use pipes to separate columns in Markdown tables. On narrow screens, scroll
