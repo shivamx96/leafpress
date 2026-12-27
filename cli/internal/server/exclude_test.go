@@ -36,7 +36,8 @@ func TestAddWatchDirsMatchesScannerExclusions(t *testing.T) {
 	}
 	defer watcher.Close()
 
-	s := &Server{watcher: watcher, ignore: ignore}
+	t.Chdir(root)
+	s := &Server{builder: build.New(config.Default(), build.Options{}), watcher: watcher, ignore: ignore}
 	if err := s.addWatchDirs(root, root); err != nil {
 		t.Fatal(err)
 	}
@@ -149,5 +150,85 @@ func TestIgnoredConfigDirectoryUsesGardenWatchPath(t *testing.T) {
 		if !slices.Contains(dirs, dir) || slices.Contains(dirs, filepath.Dir(selected)) {
 			t.Fatalf("config folder must use the garden path with ignore=%v, got %v", rules.Build.Ignore, dirs)
 		}
+	}
+}
+
+func TestNativePreviewSkipsOutputAcrossWatchRefresh(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writePreviewFile(t, "notes/one.md", "First")
+	writePreviewFile(t, "static/img/demo.txt", "Asset")
+	if err := os.MkdirAll("dist/public", 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Build.OutputDir = "old"
+	s, root := newPreview(t, cfg)
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watcher.Close()
+	s.watcher = watcher
+	if err := s.refreshWatches(root, cfg); err != nil {
+		t.Fatal(err)
+	}
+	check := func(dir string, want bool) {
+		t.Helper()
+		dirs := watcher.WatchList()
+		if slices.Contains(dirs, filepath.Join(root, dir)) != want {
+			t.Fatalf("watch for %s, want %t, got %v", dir, want, dirs)
+		}
+	}
+	check("old", false)
+	check("dist/public", true)
+	writePreviewFile(t, s.builder.ConfigPath(), `{"build":{"outputDir":"dist/public"}}`)
+	if !s.rebuildIncremental(s.builder.ConfigPath(), build.ChangeModify) {
+		t.Fatal("reload failed")
+	}
+	for _, output := range []string{"old", "dist/public"} {
+		check(output, false)
+		check(filepath.Join(output, "notes"), false)
+		sub := filepath.Join(output, "created")
+		writePreviewFile(t, filepath.Join(sub, "example.md"), "OutputProbe")
+		if err := s.addWatchDirs(root, filepath.Join(root, sub)); err != nil {
+			t.Fatal(err)
+		}
+		check(sub, false)
+	}
+	check("dist", true)
+	check("notes", true)
+	check("static/img", true)
+}
+
+func TestNativeSelectedConfigWatchDoesNotExposeOldOutput(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writePreviewFile(t, "note.md", "First")
+	cfg := config.Default()
+	cfg.Build.OutputDir = "old"
+	if _, err := build.New(cfg, build.Options{Offline: true}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	cfg = config.Default()
+	writePreviewFile(t, "old/selected.json", "{}")
+	b := build.New(cfg, build.Options{Offline: true, ConfigPath: "old/selected.json"})
+	s := New(cfg, b, Options{})
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watcher.Close()
+	s.watcher = watcher
+	if err := s.refreshWatches(b.RootDir(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(watcher.WatchList(), filepath.Dir(b.ConfigPath())) {
+		t.Fatal("selected config lost its watch")
+	}
+	if skip, err := s.excludedWatchPath(filepath.Join("old", "other.md"), "old"); err != nil || !skip {
+		t.Fatalf("sibling in generated directory was not excluded: %v", err)
+	}
+	stats, err := b.RebuildIncremental(b.ConfigPath(), build.ChangeModify)
+	if err != nil || stats.ReloadedConfig == nil {
+		t.Fatalf("config in old output was ignored: %v", err)
 	}
 }

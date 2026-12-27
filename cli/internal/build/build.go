@@ -853,6 +853,22 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 		return stats, nil
 	}
 
+	// Filter generated files before even a rename can trigger a full build.
+	relPath, err := filepath.Rel(b.rootDir, changedPath)
+	if err != nil || !filepath.IsLocal(relPath) {
+		return stats, nil
+	}
+	isStaticFile := strings.HasPrefix(filepath.ToSlash(relPath), "static/")
+	if !isStaticFile {
+		output, err := b.IsOutputPath(filepath.Dir(relPath))
+		if err != nil {
+			return nil, err
+		}
+		if output {
+			return stats, nil
+		}
+	}
+
 	// A rename event only gives us the old path. Rescan both sides together
 	// so a moved note can retain its slug without colliding with its old entry.
 	if b.pages == nil || changeType == ChangeRename {
@@ -865,14 +881,6 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 		return stats, nil
 	}
 
-	// Get relative path
-	relPath, err := filepath.Rel(b.rootDir, changedPath)
-	if err != nil {
-		relPath = changedPath
-	}
-
-	// Check if it's a static file (cross-platform: handle both / and \ separators)
-	isStaticFile := strings.HasPrefix(relPath, "static/") || strings.HasPrefix(relPath, "static"+string(filepath.Separator))
 	if isStaticFile {
 		t0 = time.Now()
 		if changeType == ChangeDelete {

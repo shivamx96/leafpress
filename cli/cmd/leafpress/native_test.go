@@ -167,15 +167,26 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 	waitFor("published home", func() bool { return hasPage("", "Native garden") })
 	// Removing the ignore rule must install a directory watch as well
 	// as publishing the previously excluded note.
-	writePreview(`{"site":{"title":"Reloaded preview"},"build":{"outputDir":"_preview"}}`)
+	writePreview(`{"site":{"title":"Reloaded preview"},"build":{"outputDir":"public"}}`)
 	waitFor("selected config reload", func() bool { return hasPage("notes/native-page/", "Reloaded preview") })
 	if err := os.WriteFile(filepath.Join(garden, "leafpress.json"), []byte(`{"build":{"publish":"explicit"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	generated := filepath.Join(garden, "public", "example.md")
+	if err := os.WriteFile(generated, []byte("OutputProbe"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(note, []byte("# Native watcher refreshed\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	waitFor("filesystem edit to rebuild the served page", func() bool { return hasPage("notes/native-page/", "Native watcher refreshed") })
+
+	if hasPage("public/example/", "OutputProbe") || hasPage("search-index.json", "OutputProbe") {
+		t.Fatal("preview published an edit from its own output")
+	}
+	if err := os.Remove(generated); err != nil {
+		t.Fatal(err)
+	}
 
 	// An unresolved link introduced by an edit should identify the
 	// source and target even without a full rebuild.

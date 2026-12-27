@@ -66,6 +66,46 @@ func isPreviousOutput(root *os.Root, dir string) (bool, error) {
 	return owned, err
 }
 
+// IsOutputPath checks a garden-relative directory and its ancestors.
+// A preview event can arrive below a tree the scanner would have pruned,
+// for example through a watch kept for the selected configuration file.
+func (b *Builder) IsOutputPath(dir string) (bool, error) {
+	if dir == "." || !filepath.IsLocal(dir) {
+		return false, nil
+	}
+	root, err := os.OpenRoot(b.rootDir)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	destination, err := resolveDirectory(root, b.cfg.Build.OutputDir)
+	if err != nil {
+		return false, err
+	}
+	// Walk from the garden down. A deleted directory can already have
+	// been replaced by a file when a pending delete is processed. Looking
+	// up a marker below that file would fail and leave stale pages behind.
+	parent := "."
+	for _, part := range strings.Split(filepath.Clean(dir), string(filepath.Separator)) {
+		parent = filepath.Join(parent, part)
+		if isCurrentOutput(root, parent, destination) {
+			return true, nil
+		}
+		info, err := root.Stat(parent)
+		if os.IsNotExist(err) || (err == nil && !info.IsDir()) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		output, err := isPreviousOutput(root, parent)
+		if err != nil || output {
+			return output, err
+		}
+	}
+	return false, nil
+}
+
 // CheckNoteDestination keeps new notes out of the selected output, even
 // before the first build, older generated directories and public static assets.
 func CheckNoteDestination(root *os.Root, file, output string) error {
