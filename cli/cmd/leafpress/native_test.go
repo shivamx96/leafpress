@@ -99,7 +99,17 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logFile.Close()
-	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port))
+	// A selected config can live outside the garden. Its directory must
+	// be watched even though the Markdown files live elsewhere.
+	preview := filepath.Join(t.TempDir(), "preview.json")
+	writePreview := func(title string) {
+		t.Helper()
+		if err := os.WriteFile(preview, []byte(`{"site":{"title":"`+title+`"}}`), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writePreview("Preview")
+	serve := exec.CommandContext(ctx, binary, "serve", "--port", strconv.Itoa(port), "--config", preview, "--offline")
 	serve.Dir, serve.Stdout, serve.Stderr = garden, logFile, logFile
 	if err := serve.Start(); err != nil {
 		t.Fatal(err)
@@ -145,6 +155,11 @@ func TestNativeInstallBuildAndWatch(t *testing.T) {
 		return err == nil && response.StatusCode == http.StatusOK && strings.Contains(string(body), want)
 	}
 	waitFor("published page", func() bool { return hasPage("Native published page") })
+	writePreview("Reloaded preview")
+	waitFor("selected config reload", func() bool { return hasPage("Reloaded preview") })
+	if err := os.WriteFile(filepath.Join(garden, "leafpress.json"), []byte(`{"build":{"publish":"explicit"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(note, []byte("# Native watcher refreshed\n"), 0644); err != nil {
 		t.Fatal(err)
 	}

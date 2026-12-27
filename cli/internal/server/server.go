@@ -102,6 +102,8 @@ func (s *Server) Start(ctx context.Context) error {
 		}
 	}
 
+	defer listener.Close()
+
 	// Set up file watcher
 	s.watcher, err = fsnotify.NewWatcher()
 	if err != nil {
@@ -109,14 +111,18 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	defer s.watcher.Close()
 
-	// Watch for file changes
-	go s.watchFiles()
-
 	// Add directories to watch
 	cwd, _ := os.Getwd()
 	if err := s.addWatchDirs(cwd); err != nil {
 		return fmt.Errorf("failed to set up file watching: %w", err)
 	}
+
+	// Watch the containing directory so editor saves that replace the
+	// config file are detected, even outside the garden or in a hidden dir.
+	if err := s.watcher.Add(filepath.Dir(s.builder.ConfigPath())); err != nil {
+		return fmt.Errorf("watch config directory: %w", err)
+	}
+	go s.watchFiles()
 
 	// Set up HTTP handlers
 	mux := http.NewServeMux()
@@ -329,10 +335,16 @@ func (s *Server) watchFiles() {
 				return
 			}
 
-			// Get relative path for checking
+			isConfig := s.builder.IsConfigPath(event.Name)
+			if isConfig {
+				// All spellings of the selected path share one pending change.
+				event.Name = s.builder.ConfigPath()
+			}
 			relPath, err := filepath.Rel(cwd, event.Name)
-			if err != nil {
-				relPath = event.Name
+			if !isConfig && (err != nil || !filepath.IsLocal(relPath)) {
+				// A selected config may be outside the garden. Its neighbors
+				// are never garden content.
+				continue
 			}
 
 			ext := filepath.Ext(event.Name)
@@ -340,7 +352,7 @@ func (s *Server) watchFiles() {
 
 			// Determine change type
 			var changeType build.ChangeType
-			if event.Has(fsnotify.Rename) && !isStaticFile && ext == ".md" {
+			if event.Has(fsnotify.Rename) && (isConfig || (!isStaticFile && ext == ".md")) {
 				changeType = build.ChangeRename
 			} else if event.Op&fsnotify.Remove != 0 {
 				changeType = build.ChangeDelete
@@ -362,15 +374,14 @@ func (s *Server) watchFiles() {
 			}
 
 			// Check if it's a file we care about
-			base := filepath.Base(event.Name)
-			if ext != ".md" && ext != ".css" && base != "leafpress.json" && !isStaticFile {
+			if !isConfig && ext != ".md" && ext != ".css" && !isStaticFile {
 				continue
 			}
 
 			// Reserved names and ignore globs are not content. Without this
 			// an edit under docs/ or drafts/ published a page that the next
 			// full build would drop.
-			if !isStaticFile && base != "leafpress.json" &&
+			if !isStaticFile && !isConfig &&
 				content.IsExcluded(relPath, s.ignore) {
 				if s.opts.Verbose {
 					log.Printf("Ignoring change in excluded path: %s", relPath)
@@ -397,7 +408,7 @@ func (s *Server) watchFiles() {
 			timerC = timer.C
 
 		case <-timerC:
-			s.rebuildPending(cwd, pending)
+			s.rebuildPending(pending)
 			timerC = nil
 
 		case err, ok := <-s.watcher.Errors:
@@ -409,7 +420,16 @@ func (s *Server) watchFiles() {
 	}
 }
 
-func (s *Server) rebuildPending(cwd string, pending map[string]build.ChangeType) {
+func (s *Server) rebuildPending(pending map[string]build.ChangeType) {
+	// Reload before processing any notes in this batch. A full build covers
+	// the entire batch, including renames. Retry failures on the next edit.
+	configPath := s.builder.ConfigPath()
+	if change, ok := pending[configPath]; ok {
+		if s.rebuildIncremental(configPath, change) {
+			clear(pending)
+		}
+		return
+	}
 	paths := make([]string, 0, len(pending))
 	for path := range pending {
 		paths = append(paths, path)
@@ -417,11 +437,6 @@ func (s *Server) rebuildPending(cwd string, pending map[string]build.ChangeType)
 	sort.Strings(paths)
 	for _, path := range paths {
 		if pending[path] == build.ChangeRename {
-			// The full scan includes all changes. Reload config too if needed.
-			configPath := filepath.Join(cwd, "leafpress.json")
-			if _, changed := pending[configPath]; changed {
-				path = configPath
-			}
 			// On failure keep the batch for the next edit. The old state
 			// still contains the source path and cannot be updated piecemeal.
 			if s.rebuildIncremental(path, pending[path]) {

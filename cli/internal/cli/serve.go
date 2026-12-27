@@ -48,6 +48,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Create builder
 	builder := build.New(cfg, build.Options{
+		ConfigPath:    getConfigPath(),
 		IncludeDrafts: includeDrafts,
 		Verbose:       isVerbose(),
 		Offline:       isOffline(),
