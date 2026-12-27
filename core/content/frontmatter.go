@@ -35,6 +35,10 @@ type Frontmatter struct {
 	ReadingTime *int `yaml:"readingTime"` // Manual override for reading time in minutes
 }
 
+func isFrontmatterDelimiter(line string) bool {
+	return strings.TrimRight(line, " \t") == "---"
+}
+
 // ParseFrontmatter extracts frontmatter and content from markdown
 func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	// A UTF-8 byte-order mark precedes the delimiter, including on drafts.
@@ -54,8 +58,7 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 		return &Frontmatter{}, content, nil
 	}
 
-	firstLine := scanner.Text()
-	if firstLine != "---" {
+	if !isFrontmatterDelimiter(scanner.Text()) {
 		// No frontmatter
 		return &Frontmatter{}, content, nil
 	}
@@ -65,7 +68,7 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	foundEnd := false
 	for scanner.Scan() {
 		line := scanner.Text()
-		if line == "---" {
+		if isFrontmatterDelimiter(line) {
 			foundEnd = true
 			break
 		}

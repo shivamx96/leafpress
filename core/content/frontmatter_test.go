@@ -237,3 +237,24 @@ func TestGetModifiedDate_Priority(t *testing.T) {
 		t.Errorf("got %q, want empty", got)
 	}
 }
+
+func TestFrontmatterDelimiterPadding(t *testing.T) {
+	for _, input := range []string{
+		"--- \ndraft: true\n---\nBody",
+		"---\ndraft: true\n--- \t\nBody",
+		"\uFEFF---\t \r\ndraft: true\r\n--- \t\r\nBody",
+	} {
+		fm, body, err := ParseFrontmatter(input)
+		if err != nil || !fm.Draft || body != "Body" {
+			t.Fatalf("ParseFrontmatter(%q) = %+v, %q, %v", input, fm, body, err)
+		}
+	}
+	if _, _, err := ParseFrontmatter("--- \ndraft: true\n----\n"); err == nil {
+		t.Fatal("expected an unclosed frontmatter error")
+	}
+	for _, input := range []string{"    ---\n    code", "----\nBody", "--- text"} {
+		if _, body, err := ParseFrontmatter(input); err != nil || body != input {
+			t.Errorf("changed ordinary Markdown %q to %q, err=%v", input, body, err)
+		}
+	}
+}

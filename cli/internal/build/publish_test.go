@@ -91,3 +91,48 @@ func TestExplicitPublishingAndIncrementalWithdrawal(t *testing.T) {
 	}
 	assertFileContains(t, filepath.Join(out, "note", "index.html"), "Restored body")
 }
+
+func TestNativePaddedFrontmatterPublication(t *testing.T) {
+	for _, mode := range []string{"all", "explicit"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := newTestProject(t)
+			cfg := config.Default()
+			cfg.Build.Publish = mode
+			cfg.Site.BaseURL = "https://example.org"
+			b := New(cfg, Options{Strict: true, Offline: true})
+			write := func(name, fields string) {
+				t.Helper()
+				body := "\uFEFF--- \t\r\n" + fields + "\r\n---\t\r\nMarker for " + name
+				if err := os.WriteFile(name+".md", []byte(body), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			checkExcluded := func(name string) {
+				t.Helper()
+				if _, err := os.Stat(filepath.Join("_site", name, "index.html")); !os.IsNotExist(err) {
+					t.Errorf("unexpected output for %s: %v", name, err)
+				}
+				for _, file := range []string{"index.html", "search-index.json", "graph.json", "feed.xml", "sitemap.xml"} {
+					assertFileNotContains(t, filepath.Join("_site", file), "/"+name+"/", "Marker for "+name)
+				}
+			}
+			write("draft", "publish: true\r\ndraft: true")
+			write("hidden", "publish: false")
+			write("_index", "publish: true")
+			write("keep", "publish: true")
+			write("note", "publish: true")
+			if _, err := b.Build(); err != nil {
+				t.Fatal(err)
+			}
+			checkExcluded("draft")
+			checkExcluded("hidden")
+			assertFileContains(t, "_site/note/index.html", "Marker for note")
+			write("note", "publish: false")
+			if _, err := b.RebuildIncremental(filepath.Join(dir, "note.md"), ChangeModify); err != nil {
+				t.Fatal(err)
+			}
+			checkExcluded("note")
+			assertFileContains(t, "_site/keep/index.html", "Marker for keep")
+		})
+	}
+}
