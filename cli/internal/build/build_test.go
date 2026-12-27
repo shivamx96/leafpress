@@ -1116,3 +1116,26 @@ func TestBuildRefusesOnlyUnmanagedNestedMarkdown(t *testing.T) {
 	}
 	assertFileContains(t, path, "Source")
 }
+
+func TestStaticMarkdownDownloadsRemainVerbatim(t *testing.T) {
+	newTestProject(t)
+	if err := os.Mkdir("static", 0755); err != nil {
+		t.Fatal(err)
+	}
+	const body = "---\ndraft: true\n---\nExample template"
+	if err := os.WriteFile("static/template.md", []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Build.Publish = "explicit"
+	b := New(cfg, Options{Offline: true})
+	for range 2 {
+		if _, err := b.Build(); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile("_site/static/template.md")
+		if err != nil || string(data) != body {
+			t.Fatalf("download = %q, %v", data, err)
+		}
+	}
+}
