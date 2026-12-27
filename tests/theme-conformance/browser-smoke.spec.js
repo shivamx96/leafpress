@@ -54,6 +54,18 @@ for (const theme of ["classic", "aurora", "paper", "quiet", "terminal"]) {
     await expect(page.locator(".lp-article")).toBeVisible();
     await expect(page.locator(".lp-toc")).toBeVisible();
 
+    // Keep the pointer away so hover cannot mask an invisible focus target.
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Tab");
+    const headingLink = page.getByRole("link", { name: "Link to Lists and tasks", exact: true });
+    const copy = page.getByRole("button", { name: "Copy code to clipboard" }).first();
+    for (const control of [headingLink, copy]) {
+      await control.focus();
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS("opacity", "1");
+      await expect(control).toHaveCSS("outline-style", "solid");
+    }
+
     await page.locator(".lp-theme-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
