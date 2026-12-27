@@ -51,6 +51,11 @@ the build succeeds. The old directory remains on disk. Changes to
 `build.ignore` also update which notes and folders preview watches. Restart
 preview to change the listening port.
 
+If `site.baseURL` includes a path such as `https://example.org/repo/`,
+preview serves the site at `/repo/` on your local server. Generated links
+and stylesheets use that path. Root-relative Markdown links such as
+`/other/` also work.
+
 Renaming a Markdown note triggers a full preview rebuild so that the old
 URL and search entry disappear together.
 
