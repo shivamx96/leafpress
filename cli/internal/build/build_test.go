@@ -1163,3 +1163,26 @@ func TestNativeUnicodeTagPages(t *testing.T) {
 	assertFileContains(t, tag+"index.html", "/note/")
 	assertFileNotContains(t, tag+"index.html", "/other/")
 }
+
+func TestDisabledWikiLinksInPreview(t *testing.T) {
+	dir := newTestProject(t)
+	path := filepath.Join(dir, "source.md")
+	cfg := config.Default()
+	cfg.Features.Wikilinks = false
+	b := New(cfg, Options{Strict: true})
+	for i, body := range []string{"[[note]]", "Edited [[note]] and [[missing]]"} {
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			if _, err := b.Build(); err != nil {
+				t.Fatal(err)
+			}
+		} else if _, err := b.RebuildIncremental(path, ChangeModify); err != nil {
+			t.Fatal(err)
+		}
+		assertFileContains(t, "_site/source/index.html", "[[note]]")
+		assertFileNotContains(t, "_site/note/index.html", `class="lp-backlink"`)
+		assertFileNotContains(t, "_site/graph.json", `"source": "source"`)
+	}
+}
