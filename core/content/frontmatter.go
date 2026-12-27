@@ -50,16 +50,19 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 	// still check Scanner.Err at each termination point.
 	scanner.Buffer(make([]byte, min(len(content)+1, bufio.MaxScanTokenSize)), len(content)+1)
 
-	// Check for frontmatter delimiter
-	if !scanner.Scan() {
-		if err := scanner.Err(); err != nil {
-			return nil, "", fmt.Errorf("read first content line: %w", err)
+	// Only the first line can open frontmatter. Look past initial blank
+	// lines solely to diagnose a block that would lose publication flags.
+	openingLine := 1
+	for scanner.Scan() {
+		if strings.Trim(scanner.Text(), " \t") != "" {
+			break
 		}
-		return &Frontmatter{}, content, nil
+		openingLine++
 	}
-
+	if err := scanner.Err(); err != nil {
+		return nil, "", fmt.Errorf("read first content line: %w", err)
+	}
 	if !isFrontmatterDelimiter(scanner.Text()) {
-		// No frontmatter
 		return &Frontmatter{}, content, nil
 	}
 
@@ -78,13 +81,25 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 		return nil, "", fmt.Errorf("read frontmatter: %w", err)
 	}
 
+	fmContent := strings.Join(fmLines, "\n")
+	if openingLine > 1 {
+		// A thematic break followed by prose is ordinary Markdown. Inspect
+		// only top-level YAML keys, never examples nested in a value.
+		var flags struct {
+			Draft   yaml.Node `yaml:"draft"`
+			Publish yaml.Node `yaml:"publish"`
+		}
+		if yaml.Unmarshal([]byte(fmContent), &flags) == nil && (flags.Draft.Kind != 0 || flags.Publish.Kind != 0) {
+			return nil, "", fmt.Errorf("line %d: publication frontmatter must start on the first line; remove leading blank lines", openingLine)
+		}
+		return &Frontmatter{}, content, nil
+	}
 	if !foundEnd {
 		return nil, "", fmt.Errorf("unclosed frontmatter: missing closing ---")
 	}
 
 	// Parse YAML
 	fm := &Frontmatter{}
-	fmContent := strings.Join(fmLines, "\n")
 	if err := yaml.Unmarshal([]byte(fmContent), fm); err != nil {
 		return nil, "", fmt.Errorf("invalid frontmatter YAML: %w", err)
 	}

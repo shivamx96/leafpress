@@ -258,3 +258,21 @@ func TestFrontmatterDelimiterPadding(t *testing.T) {
 		}
 	}
 }
+
+func TestMisplacedPublicationFrontmatter(t *testing.T) {
+	for _, flags := range []string{"draft: true", "publish: false", "publish: true", "title: Example\n'draft': false", "{publish: false}"} {
+		_, _, err := ParseFrontmatter("\uFEFF\r\n \t\r\n--- \t\r\n" + flags + "\r\n---\r\nBody")
+		if err == nil || !strings.Contains(err.Error(), "line 3") {
+			t.Errorf("misplaced %q: %v", flags, err)
+		}
+	}
+	for _, md := range []string{
+		"", "\n \t\n", "\n---\nNormal text", "\n---\nText\n---\nMore",
+		"Intro\n\n---\ndraft: true\n---", "\n---\nexample: |\n  publish: false\n---",
+		"\n```yaml\n---\npublish: false\n---\n```", "\n---\ntitle: Ordinary\n---",
+	} {
+		if _, body, err := ParseFrontmatter(md); err != nil || body != md {
+			t.Errorf("ordinary Markdown %q became %q, err=%v", md, body, err)
+		}
+	}
+}
