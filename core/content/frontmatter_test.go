@@ -268,6 +268,8 @@ func TestMisplacedPublicationFrontmatter(t *testing.T) {
 	}
 	for _, block := range []string{
 		"title: Weekly: review\ndraft: true\n---",
+		"description: |\n  ```\n  x\n  ```\ntitle: a: b\ndraft: true\n---",
+		"title: @home\ndescription: |\n  ~~~~\n  x\n  ~~~~\npublish: false\n---",
 		"title: @home plan\npublish: false\n---",
 		"draft: true\n",
 		"draft: false\ndraft: true\n---",
@@ -281,6 +283,8 @@ func TestMisplacedPublicationFrontmatter(t *testing.T) {
 	for _, md := range []string{
 		"\n---\nText\n\ndraft: true",
 		"\n---\n```yaml\ndraft: true\n```\n---",
+		"\n---\n  ```yaml\ndraft: true\n  ```\n---",
+		"\n---\n  ~~~~yaml\npublish: false\n  ~~~~\n---",
 		"\n---\nexample: |\n  publish: false\ntitle: [broken\n---",
 		"", "\n \t\n", "\n---\nNormal text", "\n---\nText\n---\nMore",
 		"Intro\n\n---\ndraft: true\n---", "\n---\nexample: |\n  publish: false\n---",

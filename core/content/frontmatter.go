@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yuin/goldmark"
 	"gopkg.in/yaml.v3"
 )
 
@@ -50,11 +51,14 @@ func hasMisplacedPublicationFlags(block string, closed bool) bool {
 	if err := yaml.Unmarshal([]byte(block), &flags); err == nil {
 		return flags.Draft.Kind != 0 || flags.Publish.Kind != 0
 	}
-	// Malformed YAML has no reliable parse tree. Only recognize unindented
-	// keys, and stop before a fenced example or a later Markdown paragraph.
+	// Skip code examples but keep looking after the closing fence. A
+	// multiline YAML value can contain its own fenced snippet before a flag.
+	if strings.Contains(block, "```") || strings.Contains(block, "~~~") {
+		block, _ = protectMarkdownCode(goldmark.New(), block)
+	}
+	// Without a closing delimiter, a new paragraph may be ordinary prose.
 	for line := range strings.SplitSeq(block, "\n") {
-		text := strings.TrimSpace(line)
-		if (!closed && text == "") || strings.HasPrefix(text, "```") || strings.HasPrefix(text, "~~~") {
+		if !closed && strings.TrimSpace(line) == "" {
 			break
 		}
 		key, _, ok := strings.Cut(line, ":")
