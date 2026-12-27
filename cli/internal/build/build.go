@@ -308,15 +308,13 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 
 	// Build backlinks (if enabled)
 	t0 = time.Now()
-	sitegen.BuildPageLinks(pages, b.linkResolver, b.cfg.Features)
-	b.logTiming("backlinks", time.Since(t0))
-
-	// Extract basePath early for use in rendering
 	basePath := extractBasePath(b.cfg.Site.BaseURL)
+	renderer := b.preparePageLinks(pages, basePath)
+	b.logTiming("backlinks", time.Since(t0))
 
 	// Render markdown to HTML
 	t0 = time.Now()
-	stats.WarningCount += b.renderMarkdown(pages, basePath)
+	stats.WarningCount += b.renderMarkdown(pages, renderer)
 	b.logTiming("markdown", time.Since(t0))
 
 	// Generate site data. Navigation is resolved by the shared builder so the
@@ -793,12 +791,17 @@ const (
 	ChangeRename
 )
 
-// renderMarkdown reports the same diagnostics for initial builds, edits,
-// and notes whose links stop resolving when another page disappears.
-func (b *Builder) renderMarkdown(pages []*content.Page, basePath string) int {
+func (b *Builder) preparePageLinks(pages []*content.Page, basePath string) *content.Renderer {
 	renderer := content.NewRendererWithOptions(b.linkResolver, content.RendererOptions{
 		BasePath: basePath, Wikilinks: b.cfg.Features.Wikilinks, Subscript: b.cfg.Features.Subscript,
 	})
+	sitegen.PreparePageLinks(pages, b.linkResolver, b.cfg.Features, renderer)
+	return renderer
+}
+
+// renderMarkdown reports the same diagnostics for initial builds, edits,
+// and notes whose links stop resolving when another page disappears.
+func (b *Builder) renderMarkdown(pages []*content.Page, renderer *content.Renderer) int {
 	warnings := renderer.RenderPages(pages)
 	pinSEODescriptions(pages)
 	if b.opts.Verbose || b.opts.Strict {
@@ -1039,12 +1042,14 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 
 	// Rebuild backlinks with updated page set and fresh resolver
 	t0 = time.Now()
-	sitegen.BuildPageLinks(b.pages, b.linkResolver, b.cfg.Features)
+	renderer := b.preparePageLinks(b.pages, b.siteData.BasePath)
 	b.logTiming("backlinks", time.Since(t0))
 
 	// Backlinks are rendered on target pages. Include every page whose
 	// backlink set changed, covering both added and removed outgoing links.
 	addBacklinkChanges(pagesToRebuild, b.pages, oldBacklinks)
+	// A heading can change without changing the page title or slug.
+	addAllPages(pagesToRebuild, b.linkResolver.HeadingReferrers(changedPage))
 	// A section intro or description can change without a title or route change.
 	if changedPage.IsIndex {
 		for _, p := range b.pages {
@@ -1075,7 +1080,7 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 			pagesToRender = append(pagesToRender, page)
 		}
 	}
-	stats.WarningCount = b.renderMarkdown(pagesToRender, b.siteData.BasePath)
+	stats.WarningCount = b.renderMarkdown(pagesToRender, renderer)
 	b.logTiming("markdown", time.Since(t0))
 
 	// Render the affected pages
@@ -1155,11 +1160,11 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 
 	// Update resolver and rebuild backlinks
 	b.linkResolver = content.NewLinkResolver(b.pages)
-	sitegen.BuildPageLinks(b.pages, b.linkResolver, b.cfg.Features)
+	renderer := b.preparePageLinks(b.pages, b.siteData.BasePath)
 
 	// Removing a page can break any title/slug alias and changes automatic
 	// navigation. Re-render all remaining pages with the new resolver.
-	stats.WarningCount = b.renderMarkdown(b.pages, b.siteData.BasePath)
+	stats.WarningCount = b.renderMarkdown(b.pages, renderer)
 	for _, page := range b.pages {
 		if page.IsIndex {
 			if err := b.renderSectionIndex(page, b.pages, b.siteData); err != nil {
