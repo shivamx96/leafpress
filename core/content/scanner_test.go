@@ -105,3 +105,48 @@ func TestScannerLeavesUntitledHomeForSiteTitle(t *testing.T) {
 		t.Fatalf("titles = %q; want an empty home title and a derived section title", titles)
 	}
 }
+
+func TestScannerDateFields(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "note.md")
+	write := func(fields string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte("---\n"+fields+"\n---\nNote"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, field := range []string{"date", "created", "createdAt", "modified", "updated", "updatedAt"} {
+		write(field + ": 2020-02-31")
+		_, full := NewScanner(dir, nil).Scan()
+		_, single := ParseSingleFile(dir, "note.md")
+		for _, err := range []error{full, single} {
+			if err == nil || !strings.Contains(err.Error(), "note.md: "+field+":") || !strings.Contains(err.Error(), "2020-02-31") {
+				t.Errorf("%s: %v", field, err)
+			}
+		}
+	}
+	write("date: 2020-02-29\ncreated: typo")
+	if _, err := ParseSingleFile(dir, "note.md"); err == nil || !strings.Contains(err.Error(), "created:") {
+		t.Errorf("invalid lower-priority alias: %v", err)
+	}
+	write("created: 2020-02-29 10:30\ncreatedAt: 2019-01-01\nupdatedAt: 2022-03-04T11:20")
+	p, err := ParseSingleFile(dir, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Date.Format("2006-01-02 15:04") != "2020-02-29 10:30" || !p.Created.Equal(p.Date) || p.Modified.Format("2006-01-02 15:04") != "2022-03-04 11:20" {
+		t.Errorf("dates: %v, %v, %v", p.Date, p.Created, p.Modified)
+	}
+	write("title: Note")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = ParseSingleFile(dir, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Created.Equal(info.ModTime()) || !p.Modified.IsZero() {
+		t.Errorf("omitted dates: %v, %v", p.Created, p.Modified)
+	}
+}

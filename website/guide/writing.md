@@ -111,6 +111,17 @@ All fields are optional:
 - `created`, `createdAt` — Aliases for `date`
 - `updated`, `updatedAt` — Aliases for `modified`
 
+Leafpress uses the first non-empty value in each group, in the order
+`date`, `created`, `createdAt` and `modified`, `updated`, `updatedAt`.
+Without a creation date it uses the file modification time. Without a
+modification date the field stays unset. Invalid non-empty dates stop the
+build and identify the file and field, including lower-priority aliases.
+
+Use `2026-01-15`, an RFC3339 timestamp such as `2026-01-15T10:30:00Z`, or a
+date and time such as `2026-01-15 10:30` or `2026-01-15T10:30:00`. Times
+without a zone use UTC. English dates such as `Jan 15, 2026` and
+`January 15, 2026` also work.
+
 ### Section index pages (`_index.md`)
 
 - `sort` — Sort order for the section's page list: `date` (default), `title`, or `growth`

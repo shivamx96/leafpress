@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 )
 
@@ -206,17 +207,14 @@ func (s *Scanner) parsePage(absPath, relPath string, info os.FileInfo) (*Page, e
 		return nil, err
 	}
 
-	// Parse created date (priority: date > created > createdAt > file mod time)
-	createdStr := fm.GetCreatedDate()
-	created, err := ParseDate(createdStr)
-	if err != nil || created.IsZero() {
-		created = info.ModTime()
+	created, err := fm.createdFields().parse(info.ModTime())
+	if err != nil {
+		return nil, err
 	}
-
-	// Parse modified date (priority: modified > updated > updatedAt)
-	modifiedStr := fm.GetModifiedDate()
-	modified, _ := ParseDate(modifiedStr)
-	// Note: modified can be zero if not specified
+	modified, err := fm.modifiedFields().parse(time.Time{})
+	if err != nil {
+		return nil, err
+	}
 
 	// Date is used for display/sorting, same as created
 	date := created

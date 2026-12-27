@@ -46,6 +46,12 @@ func TestNativeInvalidMetadata(t *testing.T) {
 	for _, tc := range []struct{ file, field, value string }{
 		{"note.md", "image", "//cdn.example.org/cover.jpg"},
 		{"note.md", "image", "ftp://cdn.example.org/cover.jpg"},
+		{"note.md", "date", "2020-02-31"},
+		{"note.md", "created", "someday"},
+		{"note.md", "createdAt", "someday"},
+		{"note.md", "modified", "someday"},
+		{"note.md", "updated", "someday"},
+		{"note.md", "updatedAt", "someday"},
 	} {
 		t.Run(tc.field+"="+tc.value, func(t *testing.T) {
 			newTestProject(t)
