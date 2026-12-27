@@ -221,6 +221,9 @@ Obsidian-compatible admonitions:
 > Warning with a custom title.
 ```
 
+Wiki-links and tags in a callout title appear as literal text. Put them in
+the body to create links, backlinks, graph connections or tags.
+
 Available types (with common Obsidian aliases):
 
 | Type | Aliases |

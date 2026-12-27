@@ -2140,3 +2140,20 @@ func TestDisabledWikiLinksHaveNoRelationships(t *testing.T) {
 		t.Fatal("literal wiki-links must not contribute edges or backlinks")
 	}
 }
+
+func TestLiteralCalloutTitlesDoNotCreateReferences(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[
+  {"slug":"source","markdown":"> [!note] [[title]] #onlytitle\r\n> See [[body]] #onlybody\r\n> [!warning] [[title]] #onlytitle\r\n> More"},
+  {"slug":"title","markdown":"Title"}, {"slug":"body","markdown":"Body"}
+ ]}}`)
+	graph := artifact(t, out, "graph.json").Content
+	if strings.Contains(graph, `"target": "title"`) || !strings.Contains(graph, `"target": "body"`) {
+		t.Fatalf("unexpected graph %s", graph)
+	}
+	if !strings.Contains(pageHTML(t, out, "source"), "[[title]] #onlytitle") || strings.Contains(pageHTML(t, out, "title"), `class="lp-backlink"`) || !strings.Contains(pageHTML(t, out, "body"), `class="lp-backlink"`) {
+		t.Error("only body links should create backlinks")
+	}
+	if len(out.Tags.Pages) != 1 || !strings.Contains(out.Tags.Index, "/tags/onlybody/") {
+		t.Error("only the body should create a tag")
+	}
+}
