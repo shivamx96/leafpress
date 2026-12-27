@@ -1186,3 +1186,17 @@ func TestDisabledWikiLinksInPreview(t *testing.T) {
 		assertFileNotContains(t, "_site/graph.json", `"source": "source"`)
 	}
 }
+
+func TestLiteralCalloutTitleInBuild(t *testing.T) {
+	newTestProject(t)
+	if err := os.WriteFile("source.md", []byte("> [!tip] [[note]] #onlytitle\n> Body #onlybody"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{Strict: true}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileNotContains(t, "_site/graph.json", `"source": "source"`, "onlytitle")
+	assertFileNotContains(t, "_site/note/index.html", `class="lp-backlink"`)
+	assertFileContains(t, "_site/tags/index.html", "/tags/onlybody/")
+	assertFileNotContains(t, "_site/tags/index.html", "onlytitle")
+}
