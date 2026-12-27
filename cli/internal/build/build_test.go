@@ -1200,3 +1200,19 @@ func TestLiteralCalloutTitleInBuild(t *testing.T) {
 	assertFileContains(t, "_site/tags/index.html", "/tags/onlybody/")
 	assertFileNotContains(t, "_site/tags/index.html", "onlytitle")
 }
+
+func TestIndexOnlySearchFile(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("_index.md", []byte("Intro"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Features.Search = false
+	if _, err := New(cfg, Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("_site/search-index.json")
+	if err != nil || strings.TrimSpace(string(data)) != "[]" {
+		t.Fatalf("search file = %s, %v", data, err)
+	}
+}
