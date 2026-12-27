@@ -156,7 +156,7 @@ func previewBasePath(baseURL string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSuffix(u.Path, "/")
+	return strings.TrimRight(u.Path, "/")
 }
 
 // handleStatic serves static files with live reload script injection
