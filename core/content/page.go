@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -160,16 +161,17 @@ func skipElement(z *xhtml.Tokenizer, tag string) {
 	}
 }
 
-// renderedText preserves word boundaries across inline formatting. The
+// renderedContent preserves word boundaries across inline formatting. The
 // tokenizer decodes text entities once, including escaped author HTML.
-func renderedText(source string) string {
+func renderedContent(source string) (string, int) {
+	var images int
 	z := xhtml.NewTokenizer(strings.NewReader(source))
 	var text strings.Builder
 	for {
 		kind := z.Next()
 		switch kind {
 		case xhtml.ErrorToken:
-			return text.String()
+			return text.String(), images
 		case xhtml.TextToken:
 			text.Write(z.Text())
 		case xhtml.StartTagToken, xhtml.EndTagToken, xhtml.SelfClosingTagToken:
@@ -183,6 +185,16 @@ func renderedText(source string) string {
 				}
 			}
 
+			if kind == xhtml.StartTagToken && string(name) == "div" {
+				if classes, ok := tokenAttribute(z, "class"); ok && slices.Contains(strings.Fields(classes), "mermaid") {
+					skipElement(z, "div")
+					text.WriteByte(' ')
+					continue
+				}
+			}
+			if string(name) == "img" && kind != xhtml.EndTagToken {
+				images++
+			}
 			switch string(name) {
 			case "address", "article", "aside", "blockquote", "br", "caption", "dd", "details", "div", "dl", "dt",
 				"fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
@@ -195,7 +207,8 @@ func renderedText(source string) string {
 
 // PlainContent returns normalized text for search and automatic descriptions.
 func (p *Page) PlainContent() string {
-	plain := strings.Join(strings.Fields(renderedText(p.HTMLContent)), " ")
+	text, _ := renderedContent(p.HTMLContent)
+	plain := strings.Join(strings.Fields(text), " ")
 	// Limit to ~5000 chars for search index size
 	plain, _ = truncateRunes(plain, 5000)
 	return plain

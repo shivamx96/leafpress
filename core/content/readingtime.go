@@ -2,7 +2,6 @@ package content
 
 import (
 	"math"
-	"regexp"
 	"strings"
 )
 
@@ -15,20 +14,31 @@ const (
 	SecondsPerImage = 12
 )
 
-var imgTagRegex = regexp.MustCompile(`<img\s`)
-
 // CountWords uses the same word boundaries as search, without truncation.
 func CountWords(htmlContent string) int {
-	return len(strings.Fields(renderedText(htmlContent)))
+	text, _ := renderedContent(htmlContent)
+	return len(strings.Fields(text))
 }
 
-// CountImages counts the number of <img> tags in HTML content
+// CountImages counts rendered images outside diagram source.
 func CountImages(htmlContent string) int {
-	return len(imgTagRegex.FindAllString(htmlContent, -1))
+	_, images := renderedContent(htmlContent)
+	return images
+}
+
+// UpdateReadingTime counts the rendered prose and images in one pass.
+func (p *Page) UpdateReadingTime() {
+	text, images := renderedContent(p.HTMLContent)
+	p.WordCount = len(strings.Fields(text))
+	p.ImageCount = images
+	p.ReadingTime = CalculateReadingTime(p.WordCount, images)
+	if p.ReadingTimeOverride != nil {
+		p.ReadingTime = *p.ReadingTimeOverride
+	}
 }
 
 // CalculateReadingTime returns estimated reading time in minutes
-// Formula: ceil((words / 200) + (images × 0.2))
+// Formula: ceil((words / 150) + (images × 0.2))
 // Minimum return value is 1 minute
 func CalculateReadingTime(wordCount, imageCount int) int {
 	// Time for words (in minutes)

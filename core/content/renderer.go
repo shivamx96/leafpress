@@ -698,15 +698,7 @@ func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, ba
 				html, warnings := renderer.Render(page.RawContent)
 				page.HTMLContent = html
 
-				// Calculate reading time
-				page.WordCount = CountWords(html)
-				page.ImageCount = CountImages(html)
-				if page.ReadingTimeOverride != nil {
-					page.ReadingTime = *page.ReadingTimeOverride
-				} else {
-					page.ReadingTime = CalculateReadingTime(page.WordCount, page.ImageCount)
-				}
-
+				page.UpdateReadingTime()
 				if len(warnings) > 0 {
 					if page.SourcePath != "" {
 						for i, warning := range warnings {
