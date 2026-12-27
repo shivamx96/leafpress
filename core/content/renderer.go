@@ -247,14 +247,16 @@ func (r *Renderer) processCallouts(md goldmark.Markdown, content string, trusted
 	if !calloutStartRegex.MatchString(content) {
 		return r.processMedia(md, content, trusted)
 	}
-	protected, restoreCode := protectMarkdownCode(md, content)
+	// A code span cannot cross a callout boundary. Protect block code
+	// first, then parse inline code separately in each title and body.
+	protected, restoreCode := protectCode(md, content, false)
 	lines := strings.Split(protected, "\n")
 	var result []string
 	i, start := 0, 0
 	flushProse := func() {
 		if start < i {
 			prose := strings.Join(lines[start:i], "\n")
-			result = append(result, restoreCode.Replace(r.processObsidianImagesProtected(prose, trusted, restoreCode)))
+			result = append(result, r.processMedia(md, restoreCode.Replace(prose), trusted))
 		}
 	}
 
@@ -464,6 +466,10 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 // passes see the same code boundaries as the final Markdown renderer. Keep
 // container prefixes and line endings in place for callouts containing code.
 func protectMarkdownCode(md goldmark.Markdown, content string) (string, *strings.Replacer) {
+	return protectCode(md, content, true)
+}
+
+func protectCode(md goldmark.Markdown, content string, inline bool) (string, *strings.Replacer) {
 	doc := md.Parser().Parse(gmtext.NewReader([]byte(content)))
 	var segments []gmtext.Segment
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -472,6 +478,9 @@ func protectMarkdownCode(md goldmark.Markdown, content string) (string, *strings
 		}
 		switch node := n.(type) {
 		case *ast.CodeSpan:
+			if !inline {
+				return ast.WalkSkipChildren, nil
+			}
 			for child := node.FirstChild(); child != nil; child = child.NextSibling() {
 				segments = append(segments, child.(*ast.Text).Segment)
 			}
