@@ -186,7 +186,7 @@ func (r *Renderer) Render(content string) (string, []string) {
 // Pre-compiled regexes (compiled once at startup)
 var (
 	obsidianImageRegex = regexp.MustCompile(`!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]`)
-	externalLinkRegex  = regexp.MustCompile(`<a\s+href="(https?://[^"]+)"([^>]*)>([^<]+)</a>`)
+	externalLinkOpen   = regexp.MustCompile(`^<a (href="https?://[^"]+")( title="[^"]*")?>$`)
 	// Mermaid code block detection (Chroma-highlighted or plain)
 	mermaidRegex = regexp.MustCompile(`(?s)<pre[^>]*><code[^>]*class="[^"]*language-mermaid[^"]*"[^>]*>(.*?)</code></pre>|<div class="highlight"><pre[^>]*class="chroma"><code class="language-mermaid"[^>]*>(.*?)</code></pre></div>`)
 	// Callout regex: matches > [!type] or > [!type] title followed by content lines
@@ -630,20 +630,63 @@ func processMermaidBlocks(html string, unescapeEntities bool) string {
 	})
 }
 
-// processExternalLinks adds target="_blank" and class to external links
-func (r *Renderer) processExternalLinks(html string) string {
-	return externalLinkRegex.ReplaceAllStringFunc(html, func(match string) string {
-		submatches := externalLinkRegex.FindStringSubmatch(match)
-		if len(submatches) < 4 {
-			return match
+// Preserve inline formatting and escaped attributes byte for byte. Decorate
+// only text links, leaving linked images and custom anchors untouched.
+func (r *Renderer) processExternalLinks(input string) string {
+	if !strings.Contains(input, `<a href="http`) {
+		return input
+	}
+	z := xhtml.NewTokenizer(strings.NewReader(input))
+	var b strings.Builder
+	offset, last, open, body := 0, 0, -1, 0
+	var attrs []string
+	hasText := false
+	for {
+		kind := z.Next()
+		if kind == xhtml.ErrorToken {
+			break
 		}
-
-		href := submatches[1]
-		attrs := submatches[2]
-		text := submatches[3]
-
-		return `<a class="lp-external" href="` + href + `" target="_blank" rel="noopener"` + attrs + `>` + text + ` ↗</a>`
-	})
+		start := offset
+		offset += len(z.Raw())
+		switch kind {
+		case xhtml.TextToken:
+			if open >= 0 && strings.TrimSpace(input[start:offset]) != "" {
+				hasText = true
+			}
+		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
+			name, _ := z.TagName()
+			switch string(name) {
+			case "a":
+				open = -1
+				attrs = externalLinkOpen.FindStringSubmatch(input[start:offset])
+				if attrs != nil {
+					open = start
+					body = offset
+					hasText = false
+				}
+			case "img", "picture", "svg", "video", "audio":
+				open = -1
+			}
+		case xhtml.EndTagToken:
+			name, _ := z.TagName()
+			if string(name) != "a" || open < 0 {
+				continue
+			}
+			if hasText {
+				b.WriteString(input[last:open])
+				b.WriteString(`<a class="lp-external" ` + attrs[1] + ` target="_blank" rel="noopener"` + attrs[2] + ">")
+				b.WriteString(input[body:start])
+				b.WriteString(" ↗</a>")
+				last = offset
+			}
+			open = -1
+		}
+	}
+	if last == 0 {
+		return input
+	}
+	b.WriteString(input[last:])
+	return b.String()
 }
 
 // processLazyImages adds lazy loading attributes to all images
