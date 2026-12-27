@@ -83,3 +83,24 @@ func TestRenderDoesNotLinkTagsInsideWikiLinkLabels(t *testing.T) {
 		t.Fatalf("wiki-link label did not render literally:\n%s", html)
 	}
 }
+
+func TestTagCombiningMarks(t *testing.T) {
+	if got := MergeTags([]string{"Cafe\u0301"}, ExtractInlineTags("Try #CAFÉ or #cafe.")); !reflect.DeepEqual(got, []string{"Cafe\u0301", "cafe"}) {
+		t.Fatalf("expected one accented tag with its original spelling and one unaccented tag, got %q", got)
+	}
+	md := "Tags #हिन्दी, #cafe\u0301, #a\u0323\u0301. Skip #हिन्दी/child, #\u0301bad, #x-\u0301, and `#कोड`."
+	want := []string{"हिन्दी", "cafe\u0301", "a\u0323\u0301"}
+	if got := ExtractInlineTags(md); !reflect.DeepEqual(got, want) {
+		t.Fatalf("inline tags = %q, want %q", got, want)
+	}
+	for _, tag := range want {
+		if !ValidTagName(tag) {
+			t.Errorf("rejected extracted tag %q", tag)
+		}
+	}
+	for _, invalid := range []string{"", "\u0301", "\u0301bad", "x-\u0301", "a/b", "a.b", "a b"} {
+		if ValidTagName(invalid) {
+			t.Errorf("accepted invalid tag %q", invalid)
+		}
+	}
+}

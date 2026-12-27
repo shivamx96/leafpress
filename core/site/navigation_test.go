@@ -9,6 +9,14 @@ import (
 	"github.com/shivamx96/leafpress/core/content"
 )
 
+func TestGroupTagsDeduplicatesCaseVariantsPerPage(t *testing.T) {
+	page := &content.Page{Tags: []string{"Go", "go"}}
+	index := GroupTags([]*content.Page{page})
+	if got := len(index["go"]); got != 1 {
+		t.Fatalf("go tag page count = %d, want 1", got)
+	}
+}
+
 func TestBuildNavigationModes(t *testing.T) {
 	pages := []*content.Page{
 		{Slug: "", Permalink: "/", Title: "Home", IsIndex: true},

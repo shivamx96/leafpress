@@ -228,18 +228,7 @@ func Feeds(pages []*content.Page, siteData templates.SiteData, baseURL string, n
 		})
 	}
 
-	pagesByTag := make(map[string][]*content.Page)
-	for _, page := range pages {
-		seen := make(map[string]bool)
-		for _, tag := range page.Tags {
-			key := strings.ToLower(tag)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			pagesByTag[key] = append(pagesByTag[key], page)
-		}
-	}
+	pagesByTag := GroupTags(pages)
 	tags := make([]string, 0, len(pagesByTag))
 	for tag := range pagesByTag {
 		tags = append(tags, tag)

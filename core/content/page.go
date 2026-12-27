@@ -192,8 +192,14 @@ func truncateRunes(value string, limit int) (string, bool) {
 	return string([]rune(value)[:limit]), true
 }
 
+// TagKey is the lowercase NFC spelling used for tag URLs and grouping.
+// Keep the author's original spelling in the note itself.
+func TagKey(tag string) string {
+	return routeKey(tag)
+}
+
 // NormalizeTags preserves the first spelling of each tag while removing
-// case-variant duplicates from a single page.
+// case and Unicode normalization variants from a single page.
 func NormalizeTags(tags []string) []string {
 	if len(tags) < 2 {
 		return tags
@@ -201,7 +207,7 @@ func NormalizeTags(tags []string) []string {
 	seen := make(map[string]struct{}, len(tags))
 	normalized := make([]string, 0, len(tags))
 	for _, tag := range tags {
-		key := strings.ToLower(tag)
+		key := TagKey(tag)
 		if _, exists := seen[key]; exists {
 			continue
 		}

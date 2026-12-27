@@ -17,7 +17,6 @@ import (
 	"io"
 	"net/url"
 	"path"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -197,12 +196,6 @@ func (e *InputError) Error() string { return e.msg }
 func inputErrorf(format string, args ...any) error {
 	return &InputError{msg: fmt.Sprintf(format, args...)}
 }
-
-var (
-	// tagRegex restricts tags to letters/digits/underscore/hyphen (the
-	// hosted tag shape); tags are interpolated into hrefs and text unescaped.
-	tagRegex = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
-)
 
 // Run decodes raw JSON input and renders it. Errors of type *InputError
 // indicate invalid input; any other error is an internal failure.
@@ -609,19 +602,7 @@ func renderSectionHome(buf *bytes.Buffer, tmpl *templates.Templates, site templa
 func renderTagPages(tmpl *templates.Templates, site templates.SiteData, pages []*content.Page) (OutputTags, error) {
 	out := OutputTags{Pages: []OutputTagPage{}}
 
-	// Group pages by lowercased tag (mirrors the CLI's buildTagIndex).
-	pagesByTag := make(map[string][]*content.Page)
-	for _, p := range pages {
-		seen := make(map[string]bool)
-		for _, tag := range p.Tags {
-			key := strings.ToLower(tag)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			pagesByTag[key] = append(pagesByTag[key], p)
-		}
-	}
+	pagesByTag := sitegen.GroupTags(pages)
 	if len(pagesByTag) == 0 {
 		// No tags anywhere: no tag links are rendered on pages (the tag
 		// block is per-page), so emit nothing — like the CLI, which skips
@@ -856,8 +837,8 @@ func buildPages(in []InputPage) ([]*content.Page, error) {
 
 		tags := content.MergeTags(ip.Tags, content.ExtractInlineTags(ip.Markdown))
 		for _, tag := range tags {
-			if !tagRegex.MatchString(tag) {
-				return nil, inputErrorf("pages[%d] has invalid tag %q: tags may only contain letters, digits, underscores, and hyphens", i, tag)
+			if !content.ValidTagName(tag) {
+				return nil, inputErrorf("pages[%d] has invalid tag %q: tags may only contain letters, numbers, attached combining marks, underscores, and hyphens", i, tag)
 			}
 		}
 

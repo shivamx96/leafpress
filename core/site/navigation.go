@@ -31,6 +31,23 @@ func BuildNavigation(pages []*content.Page, nav config.Navigation) []config.NavI
 	return items
 }
 
+// GroupTags indexes each page once per canonical tag for HTML listings and feeds.
+func GroupTags(pages []*content.Page) map[string][]*content.Page {
+	pagesByTag := make(map[string][]*content.Page)
+	for _, page := range pages {
+		seen := make(map[string]bool)
+		for _, tag := range page.Tags {
+			key := content.TagKey(tag)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			pagesByTag[key] = append(pagesByTag[key], page)
+		}
+	}
+	return pagesByTag
+}
+
 // GroupSections builds immediate-child listings for every section, including
 // ancestors with no direct notes. indexBySection contains only authored indexes;
 // synthetic entries live exclusively in listings, never in the authored pages.

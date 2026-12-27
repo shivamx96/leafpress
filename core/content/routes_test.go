@@ -246,8 +246,10 @@ func TestCanonicalRouteClaims(t *testing.T) {
 			{Slug: decomposed + "/one"},
 			{Slug: decomposed + "/feed.xml"},
 		}, "generated file " + composed + "/feed.xml"},
-		// Hangul letters are valid tag characters even in decomposed form.
-		{"tags", []*Page{{Slug: "one", Tags: []string{"\uac00", "\u1100\u1161"}}}, "claimed by both generated tag"},
+		{"authored page and tag", []*Page{
+			{Slug: "tags/\u1100\u1161"},
+			{Slug: "one", Tags: []string{"\uac00"}},
+		}, "and generated tag"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := ValidateOutputRoutes(tc.pages); err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -255,7 +257,8 @@ func TestCanonicalRouteClaims(t *testing.T) {
 			}
 		})
 	}
-	pages := []*Page{{Slug: decomposed}, {Slug: "eclair"}, {Slug: "ff"}, {Slug: "\ufb00"}}
+	// Equivalent Hangul tags share a listing. Distinct authored pages never do.
+	pages := []*Page{{Slug: decomposed, Tags: []string{"\uac00", "\u1100\u1161"}}, {Slug: "eclair"}, {Slug: "ff"}, {Slug: "\ufb00"}}
 	if err := ValidateOutputRoutes(pages); err != nil {
 		t.Fatal(err)
 	}

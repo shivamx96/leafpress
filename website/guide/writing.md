@@ -159,11 +159,16 @@ Working on #leafpress and #static-sites.
 ```
 
 Inline tags become links to their generated tag pages. leafpress merges them
-with frontmatter tags, preserving the frontmatter spelling and removing
-case-insensitive duplicates.
+with frontmatter tags and keeps the frontmatter spelling on the note.
+Differences in case or how an accent is encoded do not create separate
+tag pages. For example, typing the accent separately in `#café` gives
+you the same page. The unaccented `#cafe` is a different tag.
 
-Tag names may contain letters, numbers, underscores, and hyphens. Hashes in
-code spans, fenced code blocks, links, URLs, raw HTML tags, or escaped forms
+Tag names may contain letters, numbers, underscores, and hyphens. Combining
+marks stay with their letters or numbers, so `#हिन्दी` and `#café` each link
+to the full tag.
+
+Hashes in code spans, fenced code blocks, links, URLs, raw HTML tags, or escaped forms
 such as `\#literal` remain literal. Nested forms such as `#project/leafpress`
 are not interpreted as tags.
 

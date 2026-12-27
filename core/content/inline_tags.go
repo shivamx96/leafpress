@@ -50,14 +50,19 @@ func (p *inlineTagParser) Parse(_ ast.Node, block text.Reader, pc parser.Context
 	}
 
 	end := 1
+	canCombine := false
 	for end < len(line) {
 		r, size := utf8.DecodeRune(line[end:])
 		if r == utf8.RuneError && size == 1 {
 			return nil
 		}
-		if !isInlineTagRune(r) {
+		if !isTagRune(r, canCombine) {
+			if unicode.IsMark(r) {
+				return nil // A misplaced mark must not produce a shorter tag.
+			}
 			break
 		}
+		canCombine = r != '_' && r != '-'
 		end += size
 	}
 	if end == 1 {
@@ -79,8 +84,21 @@ func isInlineTagBoundary(previous rune) bool {
 	return previous == 0 || unicode.IsSpace(previous) || strings.ContainsRune("([{'\"‘’“”", previous)
 }
 
-func isInlineTagRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' || r == '-'
+func isTagRune(r rune, canCombine bool) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' || r == '-' || (canCombine && unicode.IsMark(r))
+}
+
+// ValidTagName applies the inline tag alphabet to frontmatter and hosted
+// metadata. A combining mark extends a letter, number or preceding mark.
+func ValidTagName(tag string) bool {
+	canCombine := false
+	for _, r := range tag {
+		if !isTagRune(r, canCombine) {
+			return false
+		}
+		canCombine = r != '_' && r != '-'
+	}
+	return tag != ""
 }
 
 type inlineTagHTMLRenderer struct {
@@ -99,7 +117,7 @@ func (r *inlineTagHTMLRenderer) renderInlineTag(
 	}
 
 	tag := node.(*inlineTag).Name
-	href := r.basePath + "/tags/" + strings.ToLower(tag) + "/"
+	href := r.basePath + "/tags/" + TagKey(tag) + "/"
 	_, _ = w.WriteString(`<a class="lp-tag lp-inline-tag" href="`)
 	_, _ = w.Write(util.EscapeHTML(util.URLEscape([]byte(href), false)))
 	_, _ = w.WriteString(`">#`)
@@ -145,7 +163,7 @@ func ExtractInlineTags(markdown string) []string {
 }
 
 // MergeTags combines explicit metadata and inline tags, keeping explicit tag
-// order and spelling authoritative while removing case-variant duplicates.
+// order and spelling authoritative while removing equivalent tags.
 func MergeTags(explicit, inline []string) []string {
 	merged := make([]string, 0, len(explicit)+len(inline))
 	merged = append(merged, explicit...)
