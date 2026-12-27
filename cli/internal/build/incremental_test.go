@@ -577,3 +577,35 @@ func TestNativeCanonicalSlugCollisionPreservesPublishedSite(t *testing.T) {
 	_, err = b.Build()
 	check(err)
 }
+
+func TestNativeCanonicalWikiLinkAndBacklink(t *testing.T) {
+	newTestProject(t)
+	const slug = "cafe\u0301"
+	if err := os.WriteFile("target.md", []byte("---\nslug: "+slug+"\n---\nCoffee"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Features.Graph = true
+	b := New(cfg, Options{Offline: true, Strict: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("note.md", []byte("See [[Café|Coffee]]."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := b.RebuildIncremental("note.md", ChangeModify)
+	if err != nil || stats.WarningCount != 0 {
+		t.Fatalf("rebuild = %+v, %v", stats, err)
+	}
+	check := func() {
+		t.Helper()
+		assertFileContains(t, "_site/note/index.html", `class="lp-wikilink" href="/`+slug+`/">Coffee</a>`)
+		assertFileContains(t, filepath.Join("_site", slug, "index.html"), `class="lp-backlink" href="/note/"`)
+		assertFileContains(t, "_site/graph.json", `"target": "`+slug+`"`)
+	}
+	check()
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	check()
+}

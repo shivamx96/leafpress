@@ -189,10 +189,10 @@ type LinkResolver struct {
 	aliasMap map[string]*Page   // Normalized alias (e.g. page title) -> page
 }
 
-// normalizeAlias is the matching key for aliases: lowercase with interior
-// whitespace collapsed, so "Beta  Note" and "beta note" resolve alike.
+// Title aliases use the same Unicode and case rules as slugs, plus
+// whitespace folding so "Beta  Note" and "beta note" resolve alike.
 func normalizeAlias(name string) string {
-	return strings.Join(strings.Fields(strings.ToLower(name)), " ")
+	return strings.Join(strings.Fields(routeKey(name)), " ")
 }
 
 // NewLinkResolver creates a new link resolver
@@ -205,13 +205,11 @@ func NewLinkResolver(pages []*Page) *LinkResolver {
 	}
 
 	for _, page := range pages {
-		// Map by exact slug (lowercase)
-		slugLower := strings.ToLower(page.Slug)
-		resolver.slugMap[slugLower] = page
-
-		// Map by filename (lowercase)
-		parts := strings.Split(page.Slug, "/")
-		name := strings.ToLower(parts[len(parts)-1])
+		// Compare normalized keys while preserving each published permalink.
+		key := routeKey(page.Slug)
+		resolver.slugMap[key] = page
+		parts := strings.Split(key, "/")
+		name := parts[len(parts)-1]
 		resolver.nameMap[name] = append(resolver.nameMap[name], page)
 	}
 
@@ -223,14 +221,14 @@ func NewLinkResolver(pages []*Page) *LinkResolver {
 			continue
 		}
 		source := sourceRoute(page.SourcePath)
-		if key := strings.ToLower(source); key != "" {
+		if key := routeKey(source); key != "" {
 			if _, exists := resolver.slugMap[key]; !exists {
 				resolver.slugMap[key] = page
 			}
 		}
-		name := strings.ToLower(path.Base(source))
+		name := routeKey(path.Base(source))
 		parts := strings.Split(page.Slug, "/")
-		if source != "" && name != strings.ToLower(parts[len(parts)-1]) {
+		if source != "" && name != routeKey(parts[len(parts)-1]) {
 			resolver.nameMap[name] = append(resolver.nameMap[name], page)
 		}
 	}
@@ -270,15 +268,15 @@ type ResolveResult struct {
 
 // Resolve resolves a wiki-link target to a page
 func (r *LinkResolver) Resolve(target string) ResolveResult {
-	targetLower := strings.ToLower(target)
+	targetKey := routeKey(target)
 
 	// 1. Exact slug match
-	if page, ok := r.slugMap[targetLower]; ok {
+	if page, ok := r.slugMap[targetKey]; ok {
 		return ResolveResult{Page: page}
 	}
 
 	// 2. Filename match anywhere
-	if pages, ok := r.nameMap[targetLower]; ok {
+	if pages, ok := r.nameMap[targetKey]; ok {
 		if len(pages) == 1 {
 			return ResolveResult{Page: pages[0]}
 		}

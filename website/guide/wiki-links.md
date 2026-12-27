@@ -43,6 +43,11 @@ Links are case-insensitive:
 - `[[My Note]]` finds `my-note.md`
 - `[[MY-NOTE]]` finds `my-note.md`
 
+Equivalent Unicode spellings also match in paths, filenames and titles.
+For example, `[[café]]` finds a note written with `e` followed by a combining
+acute accent. The link keeps the published URL. Accents still matter,
+so `[[cafe]]` and `[[café]]` can refer to different pages.
+
 ### Ambiguous Links
 
 If multiple pages match (e.g., `note.md` and `folder/note.md`), leafpress warns during build but links to the first match. Use the full path to be explicit: `[[folder/note]]`.
