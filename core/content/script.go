@@ -16,49 +16,68 @@ import (
 // Markdown escapes, code spans, link destinations and footnotes keep priority.
 var kindScript = ast.NewNodeKind("Script")
 
-type script struct{ ast.BaseInline }
+type script struct {
+	ast.BaseInline
+	subscript bool
+}
 
 func (n *script) Kind() ast.NodeKind            { return kindScript }
 func (n *script) Dump(source []byte, level int) { ast.DumpHelper(n, source, level, nil, nil) }
 
-type scriptParser struct{}
+type scriptParser struct{ subscript bool }
 
-func (scriptParser) Trigger() []byte { return []byte{'^'} }
+func (p scriptParser) Trigger() []byte {
+	if p.subscript {
+		return []byte{'^', '~'}
+	}
+	return []byte{'^'}
+}
 
 func (scriptParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
 	line, seg := block.PeekLine()
-	if block.PrecendingCharacter() == '^' || len(line) < 3 || line[1] == '^' {
+	marker := line[0]
+	// Leave repeated tildes to the standard GFM strikethrough parser.
+	if block.PrecendingCharacter() == rune(marker) || len(line) > 1 && line[1] == marker {
 		return nil
 	}
-	end := bytes.IndexByte(line[1:], '^') + 1
-	if end < 2 || end+1 < len(line) && line[end+1] == '^' {
-		return nil
-	}
-	body := line[1:end]
-	if bytes.IndexFunc(body, unicode.IsSpace) >= 0 || bytes.ContainsAny(body, "\\`[]<>") {
+	end := bytes.IndexByte(line[1:], marker) + 1
+	if end < 2 || end+1 < len(line) && line[end+1] == marker || !scriptText(line[1:end]) {
+		if marker == '~' {
+			// A lone tilde must not become half a strikethrough in opt-in mode.
+			block.Advance(1)
+			return ast.NewTextSegment(seg.WithStop(seg.Start + 1))
+		}
 		return nil
 	}
 	// Keep the whole emoticon literal so the underscores of two ^_^
 	// faces cannot pair as Markdown emphasis.
-	if len(bytes.Trim(line[1:end], "_")) == 0 {
+	if marker == '^' && len(bytes.Trim(line[1:end], "_")) == 0 {
 		block.Advance(end + 1)
 		return ast.NewTextSegment(seg.WithStop(seg.Start + end + 1))
 	}
-	if !validSuperscript(block.PrecendingCharacter(), line[1:end], line[end+1:]) {
+	if marker == '^' && !validSuperscript(block.PrecendingCharacter(), line[1:end], line[end+1:]) {
 		return nil
 	}
-	n := &script{}
+	n := &script{subscript: marker == '~'}
 	n.AppendChild(n, ast.NewTextSegment(text.NewSegment(seg.Start+1, seg.Start+end)))
 	block.Advance(end + 1)
 	return n
 }
 
+func scriptText(body []byte) bool {
+	return bytes.IndexFunc(body, unicode.IsSpace) < 0 && !bytes.ContainsAny(body, "\\`[]<>")
+}
+
 func (scriptParser) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
-	reg.Register(kindScript, func(w util.BufWriter, _ []byte, _ ast.Node, entering bool) (ast.WalkStatus, error) {
+	reg.Register(kindScript, func(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+		tag := "sup"
+		if node.(*script).subscript {
+			tag = "sub"
+		}
 		if entering {
-			_, _ = w.WriteString("<sup>")
+			_, _ = w.WriteString("<" + tag + ">")
 		} else {
-			_, _ = w.WriteString("</sup>")
+			_, _ = w.WriteString("</" + tag + ">")
 		}
 		return ast.WalkContinue, nil
 	})

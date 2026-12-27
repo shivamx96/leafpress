@@ -72,6 +72,7 @@ default site.
     "toc": true,
     "search": true,
     "wikilinks": true,
+    "subscript": false,
     "backlinks": true,
     "rss": true,
     "sharing": false
@@ -155,6 +156,7 @@ Gradients work too:
 | `graph` | `true` | Show interactive graph visualization |
 | `toc` | `true` | Show table of contents on pages |
 | `search` | `true` | Enable the full-text search UI (⌘K). Search and link previews share `search-index.json`. This file is always generated and contains `[]` when there are no searchable notes. |
+| `subscript` | `false` | Enable [subscript](/guide/writing/#subscript) with single tildes. Double tildes still mean strikethrough. |
 | `wikilinks` | `true` | Resolve wiki-links and use them for graph connections and backlinks. When disabled, wiki-links stay literal. |
 | `backlinks` | `true` | Show backlinks on pages. Hiding backlinks keeps wiki-links and graph connections active. |
 | `rss` | `true` | Generate RSS feeds and show the feed icon in nav (requires `site.baseURL`). Writes the global `feed.xml` plus one feed per section and per tag; see [RSS feeds](#rss-feeds). |

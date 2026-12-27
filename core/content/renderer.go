@@ -26,15 +26,22 @@ import (
 	xhtml "golang.org/x/net/html"
 )
 
+// RendererOptions selects the Markdown dialect and path prefix shared by
+// filesystem builds and the JSON renderer.
+type RendererOptions struct {
+	BasePath  string
+	Wikilinks bool
+	Subscript bool
+}
+
 // Renderer converts markdown to HTML
 type Renderer struct {
 	md               goldmark.Markdown
 	mdEscaped        goldmark.Markdown // Lazily built variant that escapes raw HTML (see SetEscapeRawHTML)
 	resolver         *LinkResolver
-	enableWikilinks  bool
-	basePath         string // Base path for links (e.g., "/repo-name" for GitHub Pages)
-	plainBrokenLinks bool   // Render unresolved wikilinks as plain text instead of a styled span
-	escapeRawHTML    bool   // Render raw HTML in markdown as visibly escaped text instead of passing it through
+	options          RendererOptions
+	plainBrokenLinks bool // Render unresolved wikilinks as plain text instead of a styled span
+	escapeRawHTML    bool // Render raw HTML in markdown as visibly escaped text instead of passing it through
 	wikiRenderer     *wikiLinkHTMLRenderer
 }
 
@@ -50,14 +57,15 @@ var bufferPool = sync.Pool{
 // always). The escaping mode instead registers rawHTMLEscaper for the raw
 // HTML node kinds — and, since WithUnsafe is dropped, goldmark also filters
 // dangerous link/image URLs (javascript:, data:, ...) in that mode.
-func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTMLRenderer) goldmark.Markdown {
+func (r *Renderer) newGoldmark(escapeRawHTML bool) goldmark.Markdown {
+	scripts := scriptParser{subscript: r.options.Subscript}
 	rendererOpts := []renderer.Option{
 		html.WithHardWraps(),
 		html.WithXHTML(),
 		renderer.WithNodeRenderers(
 			util.Prioritized(citationRenderer{}, 500),
 			util.Prioritized(youTubeRenderer{}, 500),
-			util.Prioritized(scriptParser{}, 500),
+			util.Prioritized(scripts, 500),
 		),
 	}
 	if escapeRawHTML {
@@ -71,7 +79,7 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 		extension.GFM, // GitHub Flavored Markdown
 		extension.Typographer,
 		extension.NewFootnote(),
-		newInlineTagExtension(basePath),
+		newInlineTagExtension(r.options.BasePath),
 		highlighting.NewHighlighting(
 			highlighting.WithStyle("github"),
 			highlighting.WithFormatOptions(
@@ -80,15 +88,15 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 			),
 		),
 	}
-	if wikiRenderer != nil {
-		extensions = append(extensions, &wikiLinkExtension{renderer: wikiRenderer})
+	if r.wikiRenderer != nil {
+		extensions = append(extensions, &wikiLinkExtension{renderer: r.wikiRenderer})
 	}
 
 	return goldmark.New(
 		goldmark.WithExtensions(extensions...),
 		goldmark.WithParserOptions(
 			parser.WithAutoHeadingID(),
-			parser.WithInlineParsers(util.Prioritized(scriptParser{}, 400)),
+			parser.WithInlineParsers(util.Prioritized(scripts, 400)),
 		),
 		goldmark.WithRendererOptions(rendererOpts...),
 	)
@@ -96,15 +104,16 @@ func newGoldmark(escapeRawHTML bool, basePath string, wikiRenderer *wikiLinkHTML
 
 // NewRenderer creates a new markdown renderer
 func NewRenderer(resolver *LinkResolver, enableWikilinks bool, basePath string) *Renderer {
-	r := &Renderer{
-		resolver:        resolver,
-		enableWikilinks: enableWikilinks,
-		basePath:        basePath,
+	return NewRendererWithOptions(resolver, RendererOptions{BasePath: basePath, Wikilinks: enableWikilinks})
+}
+
+// NewRendererWithOptions creates a renderer with the supplied site options.
+func NewRendererWithOptions(resolver *LinkResolver, opts RendererOptions) *Renderer {
+	r := &Renderer{resolver: resolver, options: opts}
+	if opts.Wikilinks {
+		r.wikiRenderer = &wikiLinkHTMLRenderer{resolver: resolver, basePath: opts.BasePath}
 	}
-	if enableWikilinks {
-		r.wikiRenderer = &wikiLinkHTMLRenderer{resolver: resolver, basePath: basePath}
-	}
-	r.md = newGoldmark(false, basePath, r.wikiRenderer)
+	r.md = r.newGoldmark(false)
 	return r
 }
 
@@ -130,7 +139,7 @@ func (r *Renderer) SetPlainBrokenLinks(plain bool) {
 func (r *Renderer) SetEscapeRawHTML(escape bool) {
 	r.escapeRawHTML = escape
 	if escape && r.mdEscaped == nil {
-		r.mdEscaped = newGoldmark(true, r.basePath, r.wikiRenderer)
+		r.mdEscaped = r.newGoldmark(true)
 	}
 }
 
@@ -166,7 +175,7 @@ func (r *Renderer) Render(content string) (string, []string) {
 	if strings.Contains(processed, ">") {
 		markCitations(document, source)
 	}
-	if r.enableWikilinks {
+	if r.options.Wikilinks {
 		warnings = append(warnings, wikiLinkWarnings(document, r.resolver)...)
 	}
 	if err := md.Renderer().Render(buf, source, document); err != nil {
@@ -437,7 +446,7 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 			}
 		}
 
-		src := resolveMediaSrc(restoreCode.Replace(filename), r.basePath)
+		src := resolveMediaSrc(restoreCode.Replace(filename), r.options.BasePath)
 
 		// The HTML-emitting branches below interpolate author-controlled
 		// values into trusted HTML that bypasses the raw-HTML escaper, so in
@@ -721,8 +730,12 @@ func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, ba
 	if resolver == nil {
 		resolver = NewLinkResolver(pages)
 	}
-	renderer := NewRenderer(resolver, enableWikilinks, basePath)
+	return NewRenderer(resolver, enableWikilinks, basePath).RenderPages(pages)
+}
 
+// RenderPages updates the supplied pages in parallel using this renderer's
+// resolver, which can include other pages during incremental builds.
+func (r *Renderer) RenderPages(pages []*Page) []string {
 	numWorkers := runtime.NumCPU()
 	if numWorkers > len(pages) {
 		numWorkers = len(pages)
@@ -739,7 +752,7 @@ func RenderPages(pages []*Page, enableWikilinks bool, resolver *LinkResolver, ba
 		go func() {
 			defer wg.Done()
 			for page := range pageChan {
-				html, warnings := renderer.Render(page.RawContent)
+				html, warnings := r.Render(page.RawContent)
 				page.HTMLContent = html
 
 				page.UpdateReadingTime()

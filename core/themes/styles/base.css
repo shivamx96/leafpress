@@ -28,7 +28,8 @@
   font-size: var(--lp-font-base);
 }
 
-.lp-content sup {
+.lp-content sup,
+.lp-content sub {
   font-size: 0.75em;
   line-height: 0;
 }
