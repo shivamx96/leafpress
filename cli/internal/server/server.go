@@ -7,7 +7,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -136,7 +138,8 @@ func (s *Server) Start(ctx context.Context) error {
 	})
 	defer stopShutdown()
 
-	fmt.Printf("\n  Server running at %s\n", displayURL(host, port))
+	startPath := url.URL{Path: previewBasePath(cfg.Site.BaseURL) + "/"}
+	fmt.Printf("\n  Server running at %s\n", displayURL(host, port)+strings.TrimPrefix(startPath.EscapedPath(), "/"))
 	if host != DefaultHost {
 		fmt.Printf("  Reachable from other machines on this network (--host %s)\n", host)
 	}
@@ -150,25 +153,36 @@ func (s *Server) Start(ctx context.Context) error {
 	return nil
 }
 
+// previewBasePath uses the decoded path to match net/http's Request.URL.Path.
+func previewBasePath(baseURL string) string {
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(u.Path, "/")
+}
+
 // handleStatic serves static files with live reload script injection
 func (s *Server) handleStatic(garden string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Resolve every file in this request against one successful build.
-		root := filepath.Join(garden, s.cfg.Load().Build.OutputDir)
+		cfg := s.cfg.Load()
+		root := filepath.Join(garden, cfg.Build.OutputDir)
 
 		// Disable caching for development
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		w.Header().Set("Pragma", "no-cache")
 		w.Header().Set("Expires", "0")
 
-		// Clean and sanitize path to prevent directory traversal
-		urlPath := filepath.Clean(r.URL.Path)
-		// Remove leading slash and any .. components
-		urlPath = strings.TrimPrefix(urlPath, "/")
-		// filepath.Clean on relative path removes .. that would escape
-		urlPath = filepath.Clean(urlPath)
-		// Reject any path that still tries to escape
-		if strings.HasPrefix(urlPath, "..") {
+		// Generated links include the deployment path. Markdown links that
+		// start at the domain root must still resolve without it.
+		requestPath := r.URL.Path
+		if base := previewBasePath(cfg.Site.BaseURL); base != "" &&
+			(requestPath == base || strings.HasPrefix(requestPath, base+"/")) {
+			requestPath = strings.TrimPrefix(requestPath, base)
+		}
+		urlPath := filepath.FromSlash(strings.TrimPrefix(path.Clean(requestPath), "/"))
+		if urlPath != "" && !filepath.IsLocal(urlPath) {
 			http.NotFound(w, r)
 			return
 		}

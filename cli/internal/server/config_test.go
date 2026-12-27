@@ -103,3 +103,31 @@ func TestPreviewSwitchesOutputOnlyAfterSuccessfulReload(t *testing.T) {
 	checkPreview(t, handler, "/", 200, "Second site")
 	checkPreview(t, handler, "/private/", 404, "")
 }
+
+func TestPreviewServesBasePathAndRootLinks(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writePreviewFile(t, "index.md", "Garden home with [[other]]")
+	writePreviewFile(t, "other.md", "Other content")
+	writePreviewFile(t, "repository.md", "Similar prefix")
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org/repo/"
+	s, root := newPreview(t, cfg)
+	handler := s.handleStatic(root)
+	checkPreview(t, handler, "/repo", 200, "Garden home")
+	checkPreview(t, handler, "/repo/", 200, `href="/repo/other/`)
+	checkPreview(t, handler, "/repo/other/", 200, "Other content")
+	checkPreview(t, handler, "/repo/style.css?v=1", 200, "body")
+	checkPreview(t, handler, "/repo/search-index.json", 200, "Other content")
+	checkPreview(t, handler, "/repository/", 200, "Similar prefix")
+	checkPreview(t, handler, "/other/", 200, "Other content")
+	checkPreview(t, handler, "/style.css", 200, "body")
+	checkPreview(t, handler, "/repo/unknown/", 404, "/_lr")
+
+	configPath := s.builder.ConfigPath()
+	writePreviewFile(t, configPath, `{"site":{"baseURL":"https://example.org/my%20garden/notes"}}`)
+	if !s.rebuildIncremental(configPath, build.ChangeModify) {
+		t.Fatal("failed to reload base URL")
+	}
+	checkPreview(t, handler, "/my%20garden/notes/other/", 200, "Other content")
+	checkPreview(t, handler, "/repo/other/", 404, "")
+}
