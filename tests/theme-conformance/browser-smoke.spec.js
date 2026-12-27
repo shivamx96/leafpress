@@ -80,10 +80,16 @@ for (const theme of ["classic", "aurora", "paper", "quiet", "terminal"]) {
     await page.keyboard.press("Escape");
     await expect(page.locator(".lp-search-overlay")).not.toHaveClass(/lp-search-overlay--open/);
 
+    await expect(page.locator(".lp-search-toggle")).toBeFocused();
     await page.locator(".lp-graph-toggle").click();
     await expect(page.locator(".lp-graph-node").first()).toBeVisible();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      await expect(page.locator(".lp-graph-close")).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(page.locator(".lp-graph-overlay")).not.toHaveClass(/lp-graph-overlay--open/);
+    await expect(page.locator(".lp-graph-toggle")).toBeFocused();
     expect(errors).toEqual([]);
   });
 }

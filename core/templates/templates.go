@@ -842,7 +842,7 @@ const baseTemplate = `<!DOCTYPE html>
   {{if .Site.Graph}}<!-- Graph Overlay -->
   <div class="lp-graph-overlay" id="lp-graph-overlay" aria-hidden="true">
     <div class="lp-graph-backdrop"></div>
-    <div class="lp-graph-panel" role="dialog" aria-label="Knowledge Graph" data-current-slug="{{block "currentSlug" .}}{{end}}">
+    <div class="lp-graph-panel" role="dialog" aria-modal="true" aria-label="Knowledge Graph" data-current-slug="{{block "currentSlug" .}}{{end}}">
       <button class="lp-graph-close" aria-label="Close graph">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -856,13 +856,13 @@ const baseTemplate = `<!DOCTYPE html>
   {{if .Site.Search}}<!-- Search Overlay -->
   <div class="lp-search-overlay" id="lp-search-overlay" aria-hidden="true">
     <div class="lp-search-backdrop"></div>
-    <div class="lp-search-panel" role="dialog" aria-label="Search">
+    <div class="lp-search-panel" role="dialog" aria-modal="true" aria-label="Search">
       <div class="lp-search-header">
         <svg class="lp-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="6"></circle>
           <line x1="21" y1="21" x2="15.5" y2="15.5"></line>
         </svg>
-        <input type="text" class="lp-search-input" id="lp-search-input" placeholder="Search pages..." autocomplete="off" autofocus>
+        <input type="text" class="lp-search-input" id="lp-search-input" aria-label="Search pages" placeholder="Search pages..." autocomplete="off">
         <kbd class="lp-search-kbd">ESC</kbd>
         <button class="lp-search-close" aria-label="Close search">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1047,8 +1047,8 @@ const baseTemplate = `<!DOCTYPE html>
         });
       });
       navTools.addEventListener('click', function(event) {
-        if (getComputedStyle(navTools).display !== 'contents' && event.target.closest('a, button')) {
-          closeNavTools(!event.target.closest('.lp-graph-toggle'));
+        if (navMenuToggle.getAttribute('aria-expanded') === 'true' && event.target.closest('a, button')) {
+          closeNavTools(true);
         }
       });
       window.addEventListener('resize', function() {
@@ -1368,6 +1368,64 @@ const baseTemplate = `<!DOCTYPE html>
           });
         }
       })();{{end}}
+      {{if or .Site.Graph .Site.Search}}
+      // Search results change while the dialog is open. Recompute the tab
+      // order on each keypress so new links and the mobile close button count.
+      var activeDialog = null;
+      function openDialog(overlay, openClass, focusTarget, trigger) {
+        if (activeDialog) return false;
+        var background = Array.from(document.querySelectorAll('body > nav, body > main, body > footer'))
+          .filter(function(el) { return !el.inert; });
+        activeDialog = {
+          overlay: overlay, openClass: openClass, trigger: trigger,
+          background: background, overflow: document.body.style.overflow
+        };
+        closeNavTools(false);
+        overlay.classList.add(openClass);
+        overlay.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        focusTarget.focus();
+        background.forEach(function(el) { el.inert = true; });
+        return true;
+      }
+
+      function closeDialog() {
+        var dialog = activeDialog;
+        if (!dialog) return;
+        activeDialog = null;
+        dialog.background.forEach(function(el) { el.inert = false; });
+        document.body.style.overflow = dialog.overflow;
+        dialog.overlay.classList.remove(dialog.openClass);
+        // Opening a dialog can close the Everything picker or mobile menu.
+        // Return to the disclosure if the original control is now hidden.
+        var picker = dialog.trigger.closest('details:not([open])');
+        var summary = picker && picker.querySelector('summary');
+        [dialog.trigger, summary, navMenuToggle, nav.querySelector('a[href]')].some(function(target) {
+          if (!target || !target.getClientRects().length) return false;
+          target.focus({ preventScroll: true });
+          return document.activeElement === target;
+        });
+        dialog.overlay.setAttribute('aria-hidden', 'true');
+      }
+
+      document.addEventListener('keydown', function(event) {
+        if (!activeDialog) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeDialog();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        var controls = Array.from(activeDialog.overlay.querySelectorAll('input, button, a[href], [tabindex]'))
+          .filter(function(el) { return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length; });
+        event.preventDefault();
+        if (!controls.length) return;
+        var index = controls.indexOf(document.activeElement);
+        if (index === -1 && event.shiftKey) index = 0;
+        var next = index + (event.shiftKey ? -1 : 1);
+        controls[(next + controls.length) % controls.length].focus();
+      });
+      {{end}}
       {{if .Site.Graph}}
       // Graph Overlay
       (function() {
@@ -1382,10 +1440,7 @@ const baseTemplate = `<!DOCTYPE html>
         var graphRendered = false;
 
         function openGraph() {
-          overlay.classList.add('lp-graph-overlay--open');
-          overlay.setAttribute('aria-hidden', 'false');
-          document.body.style.overflow = 'hidden';
-          closeBtn.focus();
+          if (!openDialog(overlay, 'lp-graph-overlay--open', closeBtn, toggleBtn)) return;
 
           if (!graphRendered && graphData) {
             renderGraph(graphData);
@@ -1401,22 +1456,9 @@ const baseTemplate = `<!DOCTYPE html>
           }
         }
 
-        function closeGraph() {
-          overlay.classList.remove('lp-graph-overlay--open');
-          overlay.setAttribute('aria-hidden', 'true');
-          document.body.style.overflow = '';
-          (mobileNav.matches ? navMenuToggle : toggleBtn).focus();
-        }
-
         toggleBtn.addEventListener('click', openGraph);
-        closeBtn.addEventListener('click', closeGraph);
-        backdrop.addEventListener('click', closeGraph);
-
-        document.addEventListener('keydown', function(e) {
-          if (e.key === 'Escape' && overlay.classList.contains('lp-graph-overlay--open')) {
-            closeGraph();
-          }
-        });
+        closeBtn.addEventListener('click', closeDialog);
+        backdrop.addEventListener('click', closeDialog);
 
         function renderGraph(data) {
           var width = graphBody.offsetWidth;
@@ -1934,20 +1976,11 @@ const baseTemplate = `<!DOCTYPE html>
         var loadingIndex = false;
         var selectedIndex = -1;
 
-        function openSearch() {
-          overlay.classList.add('lp-search-overlay--open');
-          overlay.setAttribute('aria-hidden', 'false');
-          document.body.style.overflow = 'hidden';
+        function openSearch(trigger) {
+          if (!openDialog(overlay, 'lp-search-overlay--open', input, trigger)) return;
           input.value = '';
           results.textContent = '';
           selectedIndex = -1;
-
-          // Focus input - immediate focus for mobile touch events
-          input.focus();
-          // Backup focus after transition completes
-          setTimeout(function() {
-            if (overlay.classList.contains('lp-search-overlay--open')) input.focus();
-          }, 200);
 
           if (!searchIndex && !loadingIndex) {
             loadingIndex = true;
@@ -1968,12 +2001,6 @@ const baseTemplate = `<!DOCTYPE html>
               })
               .finally(function() { loadingIndex = false; });
           }
-        }
-
-        function closeSearch() {
-          overlay.classList.remove('lp-search-overlay--open');
-          overlay.setAttribute('aria-hidden', 'true');
-          document.body.style.overflow = '';
         }
 
         function search(query) {
@@ -2095,9 +2122,9 @@ const baseTemplate = `<!DOCTYPE html>
 
         var closeBtn = overlay.querySelector('.lp-search-close');
 
-        if (toggleBtn) toggleBtn.addEventListener('click', openSearch);
-        backdrop.addEventListener('click', closeSearch);
-        if (closeBtn) closeBtn.addEventListener('click', closeSearch);
+        toggleBtn.addEventListener('click', function() { openSearch(toggleBtn); });
+        backdrop.addEventListener('click', closeDialog);
+        closeBtn.addEventListener('click', closeDialog);
 
         input.addEventListener('input', function() {
           search(input.value);
@@ -2120,15 +2147,13 @@ const baseTemplate = `<!DOCTYPE html>
         });
 
         document.addEventListener('keydown', function(e) {
-          if (e.key === 'Escape' && overlay.classList.contains('lp-search-overlay--open')) {
-            closeSearch();
-          }
           if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
             e.preventDefault();
-            if (overlay.classList.contains('lp-search-overlay--open')) {
-              closeSearch();
-            } else {
-              openSearch();
+            if (activeDialog && activeDialog.overlay === overlay) {
+              closeDialog();
+            } else if (!activeDialog) {
+              var trigger = document.activeElement;
+              openSearch(trigger && trigger !== document.body ? trigger : toggleBtn);
             }
           }
         });
