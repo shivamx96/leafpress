@@ -4,6 +4,20 @@ date: 2026-01-06
 toc: false
 ---
 
+## v1.1.7
+*December 27, 2026*
+
+**Leafpress now protects notes in generated folders and handles more Unicode spellings.** If a build stops because it found a Markdown note in your output directory, move the note to a source folder and rebuild. Files under `static/` are still copied verbatim, including drafts.
+
+- [`leafpress new`](/guide/cli/) refuses to create notes in `static/` or in current or previous output directories. Builds stop before overwriting Markdown outside the output directory’s copied `static/` tree.
+- Builds and live preview skip generated sites when scanning for notes, so old copies of downloads stay out of search and feeds. If a previous output directory contains a possible note, Leafpress warns you and strict builds stop. [Output directory guide](/guide/configuration/).
+- You can initialize, build and preview a garden through a symbolic link or Windows directory junction.
+- Builds and the JSON renderer reject two pages whose URLs differ only in how Unicode characters are encoded. Unique page URLs keep their original spelling.
+- `leafpress new` preserves combining marks in filenames and titles, including words such as `हिन्दी`. [Wiki links](/guide/wiki-links/) recognize equivalent spellings in paths, filenames and titles.
+- Tags retain combining marks. Equivalent spellings of `#café` share a tag page and feed. The unaccented `#cafe` stays separate.
+- Heading links have accessible names. Tab reveals heading links and code Copy buttons. Tab and Shift+Tab stay inside search and graph dialogs. Closing a dialog returns focus to the original control or its menu button.
+- Wide tables in Classic scroll horizontally within the article on narrow screens.
+
 ## v1.1.6
 *December 27, 2026*
 
