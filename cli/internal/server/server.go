@@ -108,10 +108,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	defer s.watcher.Close()
 
-	cwd, err := os.Getwd()
-	if err != nil {
-		return err
-	}
+	cwd := s.builder.RootDir()
 	events := watchEvents(s.watcher)
 	if err := s.refreshWatches(cwd, cfg); err != nil {
 		return fmt.Errorf("failed to set up file watching: %w", err)
@@ -361,7 +358,7 @@ func (s *Server) watchFiles(events <-chan fsnotify.Event) {
 	pending := make(map[string]build.ChangeType)
 
 	// Get working directory for relative path calculation
-	cwd, _ := os.Getwd()
+	cwd := s.builder.RootDir()
 
 	for {
 		select {
@@ -501,7 +498,7 @@ func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeT
 	defer s.rebuildMu.Unlock()
 
 	// Get relative path for display
-	cwd, _ := os.Getwd()
+	cwd := s.builder.RootDir()
 	relPath, _ := filepath.Rel(cwd, changedPath)
 	if relPath == "" {
 		relPath = changedPath
