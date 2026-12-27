@@ -652,3 +652,60 @@ func TestSectionReferencesRefreshInPreview(t *testing.T) {
 	}
 	assertFileContains(t, note, `class="lp-backlink" href="/base/notes/"`, `data-lp-section-url="/base/notes/"`)
 }
+
+func TestIncrementalNotFoundNavigation(t *testing.T) {
+	for _, mode := range []string{config.NavAutomatic, config.NavExplicit} {
+		t.Run(mode, func(t *testing.T) {
+			dir := newTestProject(t)
+			cfg := config.Default()
+			cfg.Navigation.Mode = mode
+			if mode == config.NavExplicit {
+				cfg.Navigation.Items = []config.NavItem{{Label: "Fixed", Path: "/note/"}}
+			}
+			b := New(cfg, Options{})
+			if _, err := b.Build(); err != nil {
+				t.Fatal(err)
+			}
+			check := func(path, body string, change ChangeType, visible, absent string) {
+				t.Helper()
+				src := filepath.Join(dir, path)
+				if change == ChangeDelete {
+					if err := os.Remove(src); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					if err := os.MkdirAll(filepath.Dir(src), 0755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(src, []byte(body), 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if _, err := b.RebuildIncremental(src, change); err != nil {
+					t.Fatal(err)
+				}
+				if mode == config.NavExplicit {
+					assertFileContains(t, "_site/404.html", ">Fixed</a>")
+					assertFileNotContains(t, "_site/404.html", "/sample/", "/topics/")
+					return
+				}
+				if visible != "" {
+					assertFileContains(t, "_site/404.html", visible)
+				}
+				if absent != "" {
+					assertFileNotContains(t, "_site/404.html", absent)
+				}
+			}
+			const note = "---\ntitle: Sample Title\n---\nBody"
+			check("note.md", "---\ndraft: true\n---\n", ChangeModify, "", "/note/")
+			check("sample.md", note, ChangeCreate, "Sample Title", "")
+			check("sample.md", "---\ndraft: true\n---\n", ChangeModify, "", "/sample/")
+			check("sample.md", note, ChangeModify, "Sample Title", "")
+			check("sample.md", "---\npublish: false\n---\n", ChangeModify, "", "Sample Title")
+			check("sample.md", note, ChangeModify, "/sample/", "")
+			check("sample.md", "", ChangeDelete, "", "/sample/")
+			check("topics/_index.md", "---\ntitle: Old Section\n---\n", ChangeCreate, "Old Section", "")
+			check("topics/_index.md", "---\ntitle: New Section\n---\n", ChangeModify, "New Section", "Old Section")
+		})
+	}
+}
