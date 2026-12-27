@@ -249,6 +249,15 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 	// Scan content
 	t0 = time.Now()
 	scanner := content.NewScanner(b.rootDir, b.cfg.Build.Ignore)
+	// The final directory remains in place until publication. Exclude it
+	// even when migrating a legacy build that has no ownership marker yet.
+	destination, err := resolveDirectory(outputTx.root, outputTx.finalDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve output directory: %w", err)
+	}
+	scanner.SkipDir = func(rel string) (bool, error) {
+		return isOutputDir(outputTx.root, rel, destination)
+	}
 	pages, err := scanner.Scan()
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan content: %w", err)
@@ -724,8 +733,9 @@ func outputDirectoryOwned(root *os.Root, outputDir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf("ownership marker is not a regular file")
+	// A lookalike marker in a source folder must never hide its notes.
+	if !info.Mode().IsRegular() || info.Size() != int64(len(outputOwnershipContent)) {
+		return false, nil
 	}
 	data, err := root.ReadFile(marker)
 	if err != nil {

@@ -41,6 +41,24 @@ func resolveDirectory(root *os.Root, dir string) (string, error) {
 	return filepath.Join(".", tail), nil
 }
 
+// isOutputDir matches the selected destination or a previous Leafpress
+// build. A name like public alone says nothing about ownership.
+func isOutputDir(root *os.Root, dir, destination string) (bool, error) {
+	if dir == destination {
+		return true, nil
+	}
+	// Match a different spelling only on volumes where it is the same
+	// directory. On case-sensitive systems both can be real directories.
+	if strings.EqualFold(dir, destination) {
+		a, errA := root.Stat(dir)
+		b, errB := root.Stat(destination)
+		if errA == nil && errB == nil && os.SameFile(a, b) {
+			return true, nil
+		}
+	}
+	return outputDirectoryOwned(root, dir)
+}
+
 // CheckNoteDestination keeps new notes out of the selected output, even
 // before the first build, older generated directories and public static assets.
 func CheckNoteDestination(root *os.Root, file, output string) error {

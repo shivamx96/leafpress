@@ -1,0 +1,78 @@
+package build
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/shivamx96/leafpress/core/config"
+)
+
+func TestBuildSkipsCurrentAndPreviousOutput(t *testing.T) {
+	for _, dest := range []string{"generated/public", "next"} {
+		t.Run(dest, func(t *testing.T) {
+			newTestProject(t)
+			if err := os.Mkdir("static", 0755); err != nil {
+				t.Fatal(err)
+			}
+			const asset = "static/example.md"
+			if err := os.WriteFile(asset, []byte("OldSampleText"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			cfg := config.Default()
+			cfg.Site.BaseURL = "https://example.com"
+			cfg.Build.OutputDir = "generated/public"
+			if _, err := New(cfg, Options{Offline: true}).Build(); err != nil {
+				t.Fatal(err)
+			}
+			assertFileContains(t, "generated/public/static/example.md", "OldSampleText")
+			if err := os.Remove(asset); err != nil {
+				t.Fatal(err)
+			}
+			if dest == cfg.Build.OutputDir {
+				// Exercise migration of a legacy build without a marker.
+				if err := os.WriteFile(filepath.Join(dest, "index.html"), []byte("legacy"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Remove(filepath.Join(dest, outputOwnershipMarker)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfg.Build.OutputDir = dest
+			if _, err := New(cfg, Options{Offline: true}).Build(); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"search-index.json", "feed.xml"} {
+				assertFileNotContains(t, filepath.Join(dest, file), "OldSampleText", "generated/public/static/example")
+			}
+			if _, err := os.Stat(filepath.Join(dest, "generated/public/static/example/index.html")); !os.IsNotExist(err) {
+				t.Fatalf("stale download was published as a page: %v", err)
+			}
+		})
+	}
+}
+
+func TestBuildOnlyPrunesValidOutputMarkers(t *testing.T) {
+	newTestProject(t)
+	for _, dir := range []string{"public", "other", "old"} {
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, body := range map[string]string{
+		"public/source.md":               "Real source",
+		"other/note.md":                  "Another source",
+		"other/" + outputOwnershipMarker: "leafpress-output-v0\n",
+		"old/" + outputOwnershipMarker:   outputOwnershipContent,
+		"old/download.md":                "---\ntitle: [\n---\nThis would fail to parse",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := New(config.Default(), Options{Offline: true}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/public/source/index.html", "Real source")
+	assertFileContains(t, "_site/other/note/index.html", "Another source")
+}
