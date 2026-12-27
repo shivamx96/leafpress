@@ -312,9 +312,12 @@ choose `sort: date`, `title`, or `growth`, or hide its listing with
 `showList: false`. An empty published `_index.md` still creates a section and its
 ancestors. Hiding a listing does not hide its notes or change their URLs.
 Generated folders use their newest child's date when sorting; an explicit index
-uses its own metadata. Create a root `index.md` (as `leafpress init` does) or
-`_index.md` for the home page. Without either published root index, the CLI
-does not generate `index.html`; section homes are still generated.
+uses its own metadata.
+
+Create a root `index.md` (as `leafpress init` does) or `_index.md` for the home
+page. A folder named `index` works like any other section. Its `index/_index.md`
+publishes at `/index/` alongside the home page at `/`. Without a published root
+index, the CLI still generates section homes and leaves out the root `index.html`.
 
 Section RSS feeds include descendant notes at every depth. Generated section
 homes appear in the sitemap, but not as notes in search, the graph, or feeds.
