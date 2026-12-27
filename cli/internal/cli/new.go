@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/shivamx96/leafpress/cli/internal/build"
 	"github.com/spf13/cobra"
 )
 
@@ -49,6 +50,14 @@ func runNew(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to open project directory: %w", err)
 	}
 	defer project.Close()
+
+	cfg, err := loadConfig()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+	if err := build.CheckNoteDestination(project, filePath, cfg.Build.OutputDir); err != nil {
+		return err
+	}
 
 	// Create parent directories if needed
 	dir := filepath.Dir(filePath)

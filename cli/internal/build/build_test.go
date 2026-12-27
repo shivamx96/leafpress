@@ -1064,3 +1064,27 @@ func TestBuildCustomFooterFromConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildRefusesToDeleteNotesInManagedOutput(t *testing.T) {
+	for _, out := range []string{"_site", "public", filepath.Join("generated", "garden")} {
+		t.Run(out, func(t *testing.T) {
+			root := newTestProject(t)
+			cfg := config.Default()
+			cfg.Build.OutputDir = out
+			b := New(cfg, Options{Offline: true})
+			if _, err := b.Build(); err != nil {
+				t.Fatal(err)
+			}
+			note := filepath.Join(out, "note", "private.md")
+			if err := os.WriteFile(note, []byte("---\ndraft: true\n---\nOriginal"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := b.Build(); err == nil || !strings.Contains(err.Error(), "private.md") {
+				t.Fatalf("expected a warning naming the source file, got %v", err)
+			}
+			assertFileContains(t, note, "Original")
+			assertFileContains(t, filepath.Join(out, "note", "index.html"), "hello")
+			assertNoOutputTransactions(t, root, out)
+		})
+	}
+}
