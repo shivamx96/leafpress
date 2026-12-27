@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -42,7 +43,7 @@ const DefaultHost = "127.0.0.1"
 
 // Server handles the development server with live reload
 type Server struct {
-	cfg     *config.Config
+	cfg     atomic.Pointer[config.Config]
 	builder *build.Builder
 	opts    Options
 
@@ -61,12 +62,13 @@ type Server struct {
 
 // New creates a new development server
 func New(cfg *config.Config, builder *build.Builder, opts Options) *Server {
-	return &Server{
-		cfg:     cfg,
+	s := &Server{
 		builder: builder,
 		opts:    opts,
 		clients: make(map[*websocket.Conn]bool),
 	}
+	s.cfg.Store(cfg)
+	return s
 }
 
 // Start runs the development server until ctx is cancelled. A cancelled ctx
@@ -74,7 +76,8 @@ func New(cfg *config.Config, builder *build.Builder, opts Options) *Server {
 func (s *Server) Start(ctx context.Context) error {
 	// Compile the ignore globs once; Config.Validate has already reported a
 	// malformed pattern, so this is belt and braces.
-	ignore, err := content.NewIgnoreMatcher(s.cfg.Build.Ignore)
+	cfg := s.cfg.Load()
+	ignore, err := content.NewIgnoreMatcher(cfg.Build.Ignore)
 	if err != nil {
 		return err
 	}
@@ -85,15 +88,15 @@ func (s *Server) Start(ctx context.Context) error {
 	if host == "" {
 		host = DefaultHost
 	}
-	port := s.cfg.Build.Port
+	port := cfg.Build.Port
 	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		// Try to find another port
 		for i := 1; i <= 10; i++ {
-			port = s.cfg.Build.Port + i
+			port = cfg.Build.Port + i
 			listener, err = net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 			if err == nil {
-				fmt.Printf("Port %d in use, using %d instead\n", s.cfg.Build.Port, port)
+				fmt.Printf("Port %d in use, using %d instead\n", cfg.Build.Port, port)
 				break
 			}
 		}
@@ -131,8 +134,7 @@ func (s *Server) Start(ctx context.Context) error {
 	mux.HandleFunc("/_lr", s.handleWebSocket)
 
 	// Serve static files with live reload injection
-	outputDir := filepath.Join(cwd, s.cfg.Build.OutputDir)
-	mux.HandleFunc("/", s.handleStatic(outputDir))
+	mux.HandleFunc("/", s.handleStatic(cwd))
 
 	server := &http.Server{
 		Handler: mux,
@@ -160,8 +162,11 @@ func (s *Server) Start(ctx context.Context) error {
 }
 
 // handleStatic serves static files with live reload script injection
-func (s *Server) handleStatic(root string) http.HandlerFunc {
+func (s *Server) handleStatic(garden string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Resolve every file in this request against one successful build.
+		root := filepath.Join(garden, s.cfg.Load().Build.OutputDir)
+
 		// Disable caching for development
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		w.Header().Set("Pragma", "no-cache")
@@ -486,6 +491,10 @@ func (s *Server) rebuildIncremental(changedPath string, changeType build.ChangeT
 	if err != nil {
 		fmt.Printf("Build error: %v\n", err)
 		return false
+	}
+
+	if stats.ReloadedConfig != nil {
+		s.cfg.Store(stats.ReloadedConfig)
 	}
 
 	elapsed := time.Since(start)

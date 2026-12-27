@@ -734,9 +734,10 @@ const (
 
 // IncrementalStats contains incremental build statistics
 type IncrementalStats struct {
-	PagesRebuilt int
-	TagsRebuilt  int
-	FullRebuild  bool
+	PagesRebuilt   int
+	TagsRebuilt    int
+	FullRebuild    bool
+	ReloadedConfig *config.Config // Set only after successfully publishing a config change.
 }
 
 // ConfigPath is the absolute path shared by the watcher and the builder.
@@ -766,6 +767,7 @@ func (b *Builder) RebuildIncremental(changedPath string, changeType ChangeType) 
 			return nil, err
 		}
 		*b = *next
+		stats.ReloadedConfig = cfg
 		stats.FullRebuild = true
 		return stats, nil
 	}

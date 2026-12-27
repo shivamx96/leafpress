@@ -1,6 +1,8 @@
 package server
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,4 +55,51 @@ func TestSelectedConfigWinsRenameBatch(t *testing.T) {
 	if err != nil || len(pending) != 0 || strings.Contains(string(data), "Unmarked note") {
 		t.Fatalf("reload did not apply explicit publishing: %s %v, pending %v", data, err, pending)
 	}
+}
+
+func newPreview(t *testing.T, cfg *config.Config) (*Server, string) {
+	t.Helper()
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	builder := build.New(cfg, build.Options{Offline: true})
+	if _, err := builder.Build(); err != nil {
+		t.Fatal(err)
+	}
+	return New(cfg, builder, Options{}), root
+}
+
+func checkPreview(t *testing.T, handler http.Handler, path string, status int, want string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	if rec.Code != status || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("GET %s returned %d, want %d containing %q", path, rec.Code, status, want)
+	}
+}
+
+func TestPreviewSwitchesOutputOnlyAfterSuccessfulReload(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writePreviewFile(t, "index.md", "---\npublish: true\n---\nHome")
+	writePreviewFile(t, "private.md", "Unmarked note")
+	s, root := newPreview(t, config.Default())
+	handler := s.handleStatic(root)
+	checkPreview(t, handler, "/private/", 200, "Unmarked note")
+	configPath := s.builder.ConfigPath()
+	writePreviewFile(t, configPath, `{"site":{"title":"Second site"},"build":{"outputDir":"_next","publish":"explicit"}}`)
+	if !s.rebuildIncremental(configPath, build.ChangeModify) {
+		t.Fatal("failed to reload valid config")
+	}
+	checkPreview(t, handler, "/", 200, "Second site")
+	checkPreview(t, handler, "/private/", 404, "")
+	checkPreview(t, handler, "/search-index.json", 200, "Second site")
+	// A valid config may still fail while building the new destination.
+	writePreviewFile(t, "_occupied/file.txt", "Not a generated site")
+	writePreviewFile(t, configPath, `{"build":{"outputDir":"_occupied"}}`)
+	if s.rebuildIncremental(configPath, build.ChangeModify) {
+		t.Fatal("unexpected success with an unmanaged output directory")
+	}
+	checkPreview(t, handler, "/", 200, "Second site")
+	checkPreview(t, handler, "/private/", 404, "")
 }
