@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
+	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
@@ -129,27 +131,9 @@ func (r *Renderer) SetEscapeRawHTML(escape bool) {
 func (r *Renderer) Render(content string) (string, []string) {
 	var warnings []string
 
-	// Extract fenced code blocks first, then inline code from the remainder
-	fencedBlocks := findFencedBlocks(content)
-	protected := content
-	codePairs := make([]string, 0, 2*len(fencedBlocks))
-	codeTokenSource := newTrustedChunks()
-	for _, block := range fencedBlocks {
-		token := codeTokenSource.wrap(block)
-		codePairs = append(codePairs, token, block)
-		protected = strings.Replace(protected, block, token, 1)
-	}
-	// Now extract inline code from content with fenced blocks already removed
-	inlineBlocks := inlineCodeRegex.FindAllString(protected, -1)
-	for _, block := range inlineBlocks {
-		// Unmatched backticks on opposite sides of a fence cannot form
-		// an inline span. Keep the fence token visible to the replacer.
-		if strings.Contains(block, codeTokenSource.prefix) {
-			continue
-		}
-		token := codeTokenSource.wrap(block)
-		codePairs = append(codePairs, token, block)
-		protected = strings.Replace(protected, block, token, 1)
+	md := r.md
+	if r.escapeRawHTML {
+		md = r.mdEscaped
 	}
 
 	// In escape mode, renderer-generated HTML is swapped for placeholder
@@ -159,12 +143,7 @@ func (r *Renderer) Render(content string) (string, []string) {
 		trusted = newTrustedChunks()
 	}
 
-	// Pre-markdown processing (all on protected content)
-	restoreCode := strings.NewReplacer(codePairs...)
-	processed := r.processObsidianImagesProtected(protected, trusted, restoreCode)
-	processed = r.processCalloutsProtected(processed, trusted, restoreCode)
-
-	processed = restoreCode.Replace(processed)
+	processed := r.processCallouts(md, content, trusted)
 
 	// Get buffer from pool (reduces allocations)
 	buf := bufferPool.Get().(*bytes.Buffer)
@@ -172,10 +151,6 @@ func (r *Renderer) Render(content string) (string, []string) {
 	defer bufferPool.Put(buf)
 
 	// Render markdown to HTML
-	md := r.md
-	if r.escapeRawHTML {
-		md = r.mdEscaped
-	}
 	source := []byte(processed)
 	document := md.Parser().Parse(gmtext.NewReader(source))
 	if strings.Contains(processed, ">") {
@@ -206,7 +181,6 @@ func (r *Renderer) Render(content string) (string, []string) {
 // Pre-compiled regexes (compiled once at startup)
 var (
 	obsidianImageRegex = regexp.MustCompile(`!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]`)
-	inlineCodeRegex    = regexp.MustCompile("`[^`]+`")
 	externalLinkRegex  = regexp.MustCompile(`<a\s+href="(https?://[^"]+)"([^>]*)>([^<]+)</a>`)
 	// YouTube URL patterns for auto-embed
 	youtubeRegex = regexp.MustCompile(`<p>\s*<a[^>]+href="https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/)([\w-]+)[^"]*"[^>]*>[^<]*</a>\s*</p>`)
@@ -252,13 +226,30 @@ var calloutTypes = map[string]struct {
 	"tldr":      {"TL;DR", "📄"},
 }
 
-// processCalloutsProtected converts Obsidian-style callouts (assumes code blocks already protected).
-// When trusted is non-nil (escape mode), the generated wrapper HTML is emitted
-// as trusted placeholder tokens and the custom title is HTML-escaped.
-func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChunks, restoreCode *strings.Replacer) string {
-	lines := strings.Split(content, "\n")
+func (r *Renderer) processMedia(md goldmark.Markdown, content string, trusted *trustedChunks) string {
+	if !strings.Contains(content, "![[") {
+		return content
+	}
+	protected, restoreCode := protectMarkdownCode(md, content)
+	return restoreCode.Replace(r.processObsidianImagesProtected(protected, trusted, restoreCode))
+}
+
+// Only recognize callout headers outside code. Once a callout is extracted,
+// its title and unquoted body have independent Markdown code boundaries.
+func (r *Renderer) processCallouts(md goldmark.Markdown, content string, trusted *trustedChunks) string {
+	if !calloutStartRegex.MatchString(content) {
+		return r.processMedia(md, content, trusted)
+	}
+	protected, restoreCode := protectMarkdownCode(md, content)
+	lines := strings.Split(protected, "\n")
 	var result []string
-	i := 0
+	i, start := 0, 0
+	flushProse := func() {
+		if start < i {
+			prose := strings.Join(lines[start:i], "\n")
+			result = append(result, restoreCode.Replace(r.processObsidianImagesProtected(prose, trusted, restoreCode)))
+		}
+	}
 
 	for i < len(lines) {
 		line := lines[i]
@@ -266,6 +257,7 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 		// Check if this line starts a callout
 		matches := calloutStartRegex.FindStringSubmatch(line)
 		if matches != nil {
+			flushProse()
 			calloutType := strings.ToLower(matches[1])
 			customTitle := ""
 			if len(matches) > 2 {
@@ -318,17 +310,17 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 
 			// Build the callout HTML (calloutType is regex-restricted to \w+;
 			// the title is author text, so escape it in escape mode)
+			title = r.processMedia(md, restoreCode.Replace(title), trusted)
 			if trusted != nil {
-				// The wrapper is stored separately from the Markdown body.
-				// Restore literal code here, before escaping the whole title.
-				title = stdhtml.EscapeString(restoreCode.Replace(title))
+				title = stdhtml.EscapeString(title)
 				// Media embeds were escaped and wrapped before the title. Resolve
 				// them here so the stored wrapper never contains another token.
 				if strings.Contains(title, trusted.prefix) {
 					title = trusted.restore(title)
 				}
 			}
-			calloutContent := strings.Join(contentLines, "\n")
+			body := restoreCode.Replace(strings.Join(contentLines, "\n"))
+			calloutContent := r.processMedia(md, body, trusted)
 			open := fmt.Sprintf(
 				"<div class=\"lp-callout lp-callout-%s\">\n<div class=\"lp-callout-title\"><span class=\"lp-callout-icon\">%s</span> %s</div>\n<div class=\"lp-callout-content\">",
 				calloutType,
@@ -343,12 +335,12 @@ func (r *Renderer) processCalloutsProtected(content string, trusted *trustedChun
 				calloutHTML = open + "\n\n" + calloutContent + "\n\n" + closing
 			}
 			result = append(result, calloutHTML)
+			start = i
 		} else {
-			result = append(result, line)
 			i++
 		}
 	}
-
+	flushProse()
 	return strings.Join(result, "\n")
 }
 
@@ -460,71 +452,55 @@ func (r *Renderer) processObsidianImagesProtected(content string, trusted *trust
 	})
 }
 
-// findFencedBlocks returns the fenced code blocks in content, in order,
-// following CommonMark fence rules: an opening fence of three or more backticks
-// or tildes is closed by a line with at least as many of the same character.
-// This correctly spans 4+ backtick fences and nested fences (used to document
-// code fences), which a fixed-length regex cannot match — a misparse there
-// would leak protection and let wiki-links inside later inline code resolve.
-func findFencedBlocks(content string) []string {
-	lines := strings.Split(content, "\n")
-	var blocks []string
-	for i := 0; i < len(lines); {
-		char, n, ok := fenceOpen(lines[i])
-		if !ok {
-			i++
+// protectMarkdownCode uses Goldmark's source offsets so the embed and callout
+// passes see the same code boundaries as the final Markdown renderer. Keep
+// container prefixes and line endings in place for callouts containing code.
+func protectMarkdownCode(md goldmark.Markdown, content string) (string, *strings.Replacer) {
+	doc := md.Parser().Parse(gmtext.NewReader([]byte(content)))
+	var segments []gmtext.Segment
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node := n.(type) {
+		case *ast.CodeSpan:
+			for child := node.FirstChild(); child != nil; child = child.NextSibling() {
+				segments = append(segments, child.(*ast.Text).Segment)
+			}
+		case *ast.FencedCodeBlock, *ast.CodeBlock:
+			if fence, ok := node.(*ast.FencedCodeBlock); ok && fence.Info != nil {
+				segments = append(segments, fence.Info.Segment)
+			}
+			lines := node.Lines()
+			for i := 0; i < lines.Len(); i++ {
+				segments = append(segments, lines.At(i))
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	if len(segments) == 0 {
+		return content, strings.NewReplacer()
+	}
+
+	// Footnote definitions may have moved to the end of the syntax tree.
+	slices.SortFunc(segments, func(a, b gmtext.Segment) int { return a.Start - b.Start })
+	tokens := newTrustedChunks()
+	var out strings.Builder
+	var pairs []string
+	last := 0
+	for _, seg := range segments {
+		code := strings.TrimRight(content[seg.Start:seg.Stop], "\r\n")
+		if code == "" {
 			continue
 		}
-		start := i
-		i++
-		for i < len(lines) && !fenceClose(lines[i], char, n) {
-			i++
-		}
-		if i < len(lines) {
-			i++ // include the closing fence line
-		}
-		blocks = append(blocks, strings.Join(lines[start:i], "\n"))
+		token := tokens.wrap(code)
+		out.WriteString(content[last:seg.Start])
+		out.WriteString(token)
+		pairs = append(pairs, token, code)
+		last = seg.Start + len(code)
 	}
-	return blocks
-}
-
-// fenceOpen reports whether line opens a fenced code block, returning the fence
-// character ('`' or '~') and its run length. Up to three leading spaces are
-// allowed; a backtick fence's info string may not contain a backtick.
-func fenceOpen(line string) (byte, int, bool) {
-	s := strings.TrimLeft(line, " ")
-	if len(line)-len(s) > 3 || len(s) < 3 {
-		return 0, 0, false
-	}
-	c := s[0]
-	if c != '`' && c != '~' {
-		return 0, 0, false
-	}
-	n := 0
-	for n < len(s) && s[n] == c {
-		n++
-	}
-	if n < 3 {
-		return 0, 0, false
-	}
-	if c == '`' && strings.ContainsRune(s[n:], '`') {
-		return 0, 0, false
-	}
-	return c, n, true
-}
-
-// fenceClose reports whether line closes a fence of char c opened with n
-// characters: at least n of the same character, then only spaces.
-func fenceClose(line string, c byte, n int) bool {
-	s := strings.TrimLeft(line, " ")
-	if len(line)-len(s) > 3 {
-		return false
-	}
-	m := 0
-	for m < len(s) && s[m] == c {
-		m++
-	}
-	return m >= n && strings.TrimRight(s[m:], " ") == ""
+	out.WriteString(content[last:])
+	return out.String(), strings.NewReplacer(pairs...)
 }
 
 // processPostMarkdown combines all post-markdown HTML processing in one function

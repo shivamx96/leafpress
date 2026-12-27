@@ -730,3 +730,43 @@ func TestRender_EscapeModeDefaultIsOff(t *testing.T) {
 		t.Errorf("raw HTML should pass through again after SetEscapeRawHTML(false), got:\n%s", html)
 	}
 }
+
+func TestCalloutEmbedsFollowBodyStructure(t *testing.T) {
+	for _, md := range []string{
+		"> [!note]\n> - item\n\n>     ![[example.png]]",
+		"> [!note] It`s\n> ![[example.png]] and `code`",
+	} {
+		for _, r := range []*Renderer{NewRenderer(nil, true, ""), escapingRenderer(nil, true, "")} {
+			got, _ := r.Render(md)
+			if !strings.Contains(got, `src="/static/images/example.png"`) {
+				t.Errorf("expected image in callout prose, got %s", got)
+			}
+		}
+	}
+}
+
+func TestMediaEmbedsInCode(t *testing.T) {
+	for _, tc := range []struct{ name, example string }{
+		{"indented", "    ![[example.png]]"},
+		{"quoted fence", "> ~~~\n> ![[example.png]]\n> ~~~"},
+		{"nested ticks", "`` `![[example.png]]` ``"},
+		{"indented after title", "> [!note] Title\n>     ![[example.png]]"},
+		{"unmatched title tick", "> [!note] It`s\n> use `![[example.png]]` ok"},
+		{"callout fence", "> [!note] Example\n>\n> ~~~\n> ![[example.png]]\n> ~~~"},
+		{"list fence", "- Example\n\n    ~~~\n    ![[example.png]]\n    ~~~"},
+		{"multiline span", "`example\n![[example.png]]`"},
+		{"footnote order", "[^x]: `![[example.png]]`\n\n`body`[^x]"},
+		{"quoted CRLF", "> ~~~\r\n> ![[example.png]]\r\n> ~~~"},
+		{"unmatched ticks", "stray `\n\n`![[example.png]]`"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, r := range []*Renderer{NewRenderer(nil, true, ""), escapingRenderer(nil, true, "")} {
+				got, warnings := r.Render(tc.example + "\n\n![[example.png]]")
+				if len(warnings) != 0 || !strings.Contains(got, "<code>") || strings.Count(got, "![[example.png]]") != 1 ||
+					strings.Count(got, `src="/static/images/example.png"`) != 1 {
+					t.Errorf("expected one literal example and one rendered image, got %s (warnings %v)", got, warnings)
+				}
+			}
+		})
+	}
+}
