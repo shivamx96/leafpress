@@ -538,3 +538,30 @@ test("page sharing stays compact and inline on mobile", async ({ page }) => {
   expect(copyBox.width).toBeGreaterThanOrEqual(44);
   expect(copyBox.height).toBeGreaterThanOrEqual(44);
 });
+
+for (const theme of themes) {
+  test(`${theme} keeps wide tables inside the article on small screens`, async ({ page }) => {
+    await page.goto(`/${fixtureName(theme, "base", "base")}/notes/components/`);
+    await page.evaluate(() => document.fonts.ready);
+    const table = page.locator(".lp-content table").first();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      // A long identifier forces horizontal overflow even with narrow fonts.
+      const layout = await table.evaluate((element) => {
+        element.rows[1].cells[0].textContent = "unbroken".repeat(12);
+        element.scrollLeft = element.scrollWidth;
+        return {
+          viewport: document.documentElement.clientWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          scrolled: element.scrollLeft,
+          lastCellRight: element.rows[1].cells[3].getBoundingClientRect().right,
+          tableRight: element.getBoundingClientRect().right
+        };
+      });
+      expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewport);
+      expect(layout.scrolled).toBeGreaterThan(0);
+      expect(layout.lastCellRight).toBeLessThanOrEqual(layout.tableRight + 1);
+      expect(layout.tableRight).toBeLessThanOrEqual(layout.viewport);
+    }
+  });
+}
