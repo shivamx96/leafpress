@@ -108,9 +108,12 @@ func slugify(name string) string {
 
 	var result strings.Builder
 	lastWasHyphen := false
-
+	// Preserve sequences such as Devanagari vowels and decomposed
+	// accents, but never turn a standalone mark into a filename.
+	canCombine := false
 	for _, r := range strings.ToLower(name) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		canCombine = unicode.IsLetter(r) || unicode.IsDigit(r) || (canCombine && unicode.IsMark(r))
+		if canCombine {
 			result.WriteRune(r)
 			lastWasHyphen = false
 		} else if r == '/' {

@@ -209,3 +209,25 @@ func TestRunNewRejectsWorkingDirectoryInsideStatic(t *testing.T) {
 		}
 	}
 }
+
+func TestRunNewPreservesCombiningMarks(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct{ name, path, title string }{
+		{"हिन्दी", "हिन्दी.md", "हिन्दी"},
+		{"हिन्दी/Cafe\u0301 Notes", "हिन्दी/cafe\u0301-notes.md", "Cafe\u0301 Notes"},
+		{"a\u0323\u0301", "a\u0323\u0301.md", "A\u0323\u0301"},
+	} {
+		if err := runNew(nil, []string{tc.name}); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(tc.path)
+		if err != nil || !strings.Contains(string(data), `title: "`+tc.title+`"`) {
+			t.Errorf("new %q: wanted %q with title %q, got %s, %v", tc.name, tc.path, tc.title, data, err)
+		}
+	}
+	for _, invalid := range []string{"\u0301", "☀️"} {
+		if err := runNew(nil, []string{invalid}); err == nil {
+			t.Errorf("accepted name without a base character %q", invalid)
+		}
+	}
+}
