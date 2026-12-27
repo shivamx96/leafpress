@@ -129,3 +129,17 @@ test("Copy works for highlighted, plain and unknown code without copying control
   }
   await expect(page.locator(".mermaid .lp-copy-button")).toHaveCount(0);
 });
+
+test("authored sections have previews, backlinks and a current graph node", async ({ page }) => {
+  const base = "/classic-base-base";
+  await page.goto(base + "/notes/connections/");
+  const link = page.locator('.lp-wikilink', { hasText: "field notes" });
+  await link.hover();
+  await expect(page.locator(".lp-link-preview-title")).toHaveText("Field Notes");
+  await expect(page.locator(".lp-link-preview-content")).toContainText("custom introduction");
+  await link.click();
+  await expect(page.locator(".lp-backlink", { hasText: "Connected Notes" })).toHaveAttribute("href", base + "/notes/connections/");
+  await page.locator(".lp-graph-toggle").click();
+  await expect(page.locator(".lp-graph-node--current")).toHaveCount(1);
+  await expect(page.locator(".lp-graph-panel")).toHaveAttribute("data-current-slug", "notes");
+});

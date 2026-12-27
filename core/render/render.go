@@ -578,6 +578,7 @@ func renderSectionHome(buf *bytes.Buffer, tmpl *templates.Templates, site templa
 	}
 	return tmpl.RenderIndex(buf, templates.IndexData{
 		Site:        site,
+		Page:        indexPage,
 		Title:       indexPage.Title,
 		Pages:       sorted,
 		Intro:       indexPage.HTMLContent,

@@ -37,8 +37,9 @@ type Page struct {
 	HTMLContent string // Rendered HTML
 
 	// Relationships
-	Backlinks []*Page  // Pages that link to this page
-	OutLinks  []string // Wiki-link targets (slugs)
+	Backlinks       []*Page          // Pages that link to this page
+	OutLinks        []string         // Wiki-link targets (slugs)
+	SectionPreviews map[string]*Page `json:"-"` // Linked section homes, keyed by slug
 
 	// Reading time
 	WordCount           int  // Total word count

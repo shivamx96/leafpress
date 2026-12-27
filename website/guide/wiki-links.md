@@ -75,7 +75,10 @@ Broken links render with a subtle broken-link style, so readers know something's
 
 ## Link Previews
 
-Hover over any wiki-link to see a preview card with the target page's title and excerpt. Works on backlinks too.
+Hover over a wiki-link or backlink to see the target's title and excerpt.
+An authored section home (`_index.md`) also shows backlinks and highlights
+its current graph node. Its preview uses the section description or an
+excerpt of the introduction. Section homes stay out of search results.
 
 ## Graph View
 

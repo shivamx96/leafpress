@@ -609,3 +609,46 @@ func TestNativeCanonicalWikiLinkAndBacklink(t *testing.T) {
 	}
 	check()
 }
+
+func TestSectionReferencesRefreshInPreview(t *testing.T) {
+	dir := newTestProject(t)
+	if err := os.Mkdir("notes", 0755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(file, body string) string {
+		t.Helper()
+		path := filepath.Join(dir, file)
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	const section = "notes/_index.md"
+	const source = "note.md"
+	const listing = "_site/notes/index.html"
+	const note = "_site/note/index.html"
+	write(section, "Intro **one**.")
+	write(source, "See [[notes]].")
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org/base"
+	b := New(cfg, Options{Strict: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, listing, `data-current-slug="notes"`, `class="lp-backlink" href="/base/note/"`)
+	assertFileContains(t, note, `data-lp-section-url="/base/notes/"`, `data-description="Intro one."`)
+	assertFileNotContains(t, "_site/search-index.json", `"url": "/base/notes/"`)
+	if _, err := b.RebuildIncremental(write(section, "Intro two."), ChangeModify); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, note, `data-description="Intro two."`)
+	if _, err := b.RebuildIncremental(write(source, "No reference."), ChangeModify); err != nil {
+		t.Fatal(err)
+	}
+	assertFileNotContains(t, listing, `class="lp-backlink"`)
+	assertFileNotContains(t, note, `data-lp-section-url=`)
+	if _, err := b.RebuildIncremental(write(section, "Now see [[note]]."), ChangeModify); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, note, `class="lp-backlink" href="/base/notes/"`, `data-lp-section-url="/base/notes/"`)
+}

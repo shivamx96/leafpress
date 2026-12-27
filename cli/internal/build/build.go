@@ -1042,6 +1042,14 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 	// Backlinks are rendered on target pages. Include every page whose
 	// backlink set changed, covering both added and removed outgoing links.
 	addBacklinkChanges(pagesToRebuild, b.pages, oldBacklinks)
+	// A section intro or description can change without a title or route change.
+	if changedPage.IsIndex {
+		for _, p := range b.pages {
+			if p.SectionPreviews[changedPage.Slug] != nil {
+				pagesToRebuild[p.SourcePath] = p
+			}
+		}
+	}
 
 	// Creating a page or changing a title/slug can change how wikilinks from
 	// any source resolve. Automatic navigation is also embedded in every page.
@@ -1459,6 +1467,7 @@ func (b *Builder) renderSectionIndex(indexPage *content.Page, allPages []*conten
 	}
 	data := templates.IndexData{
 		Site:        siteData,
+		Page:        indexPage,
 		Title:       indexPage.Title,
 		Pages:       sectionPages,
 		Intro:       indexPage.HTMLContent,
