@@ -109,6 +109,7 @@ All fields are optional:
 
 All CommonMark syntax works: headings, bold, italic, lists, links, images, code blocks.
 
+Use Tab to reveal a heading link and Enter to follow it.
 Level-two and level-three headings in notes have links even when
 `toc: false` hides the table of contents. The links retain Unicode letters
 and numbers. Repeated headings get unique suffixes. A heading made entirely
@@ -282,7 +283,7 @@ function hello() {
 ```
 ````
 
-Copy button appears on hover.
+Hover over the code or use Tab to reveal the Copy button. Press Enter to copy.
 
 ### Footnotes
 

@@ -653,3 +653,14 @@ func TestListColumnClassIsRenderedForIndexes(t *testing.T) {
 		t.Fatal("tag page is missing the configured list-column class")
 	}
 }
+
+func TestHeadingLinksHaveAccessibleNames(t *testing.T) {
+	for _, toc := range []bool{true, false} {
+		got, _ := PrepareHeadings(`<h2 id="old">Q&amp;A <em>&quot;Title&quot;</em></h2><h3></h3>`, toc)
+		for _, want := range []string{`aria-label="Link to Q&amp;A &#34;Title&#34;"`, `aria-label="Link to heading"`} {
+			if !strings.Contains(got, want) || strings.Contains(got, "aria-hidden") {
+				t.Errorf("toc=%v: missing accessible link %q in %s", toc, want, got)
+			}
+		}
+	}
+}

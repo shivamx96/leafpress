@@ -584,7 +584,11 @@ func PrepareHeadings(htmlContent string, showTOC bool) (string, []TOCItem) {
 			headingID = html.EscapeString(oldID)
 			anchorID = ` id="` + id + `"`
 		}
-		anchor := `<a class="lp-heading-anchor"` + anchorID + ` href="#` + id + `" aria-hidden="true">#</a>`
+		label := strings.TrimSpace(plainText)
+		if label == "" {
+			label = id
+		}
+		anchor := `<a class="lp-heading-anchor"` + anchorID + ` href="#` + id + `" aria-label="Link to ` + html.EscapeString(label) + `">#</a>`
 		return "<h" + level + attrs + " id=\"" + headingID + "\">" + text + " " + anchor + "</h" + level + ">"
 	})
 
