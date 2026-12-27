@@ -1088,3 +1088,31 @@ func TestBuildRefusesToDeleteNotesInManagedOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildRefusesOnlyUnmanagedNestedMarkdown(t *testing.T) {
+	newTestProject(t)
+	if err := os.Mkdir("static", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("static/example.md", []byte("Download"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	for _, output := range []string{"public", "public/site", "public"} {
+		cfg.Build.OutputDir = output
+		if _, err := New(cfg, Options{Offline: true}).Build(); err != nil {
+			t.Fatalf("build to %s: %v", output, err)
+		}
+	}
+	if err := os.MkdirAll("public/manual/static", 0755); err != nil {
+		t.Fatal(err)
+	}
+	const path = "public/manual/static/note.md"
+	if err := os.WriteFile(path, []byte("Source"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(cfg, Options{Offline: true}).Build(); err == nil || !strings.Contains(err.Error(), "note.md") {
+		t.Fatalf("expected a refusal naming the nested source: %v", err)
+	}
+	assertFileContains(t, path, "Source")
+}

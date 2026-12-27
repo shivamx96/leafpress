@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/shivamx96/leafpress/core/config"
 )
 
 // resolveDirectory follows existing parent links but lets the final directories
@@ -42,6 +44,66 @@ func resolveDirectory(root *os.Root, dir string) (string, error) {
 // CheckNoteDestination keeps new notes out of the selected output, even
 // before the first build, and out of older Leafpress-generated directories.
 func CheckNoteDestination(root *os.Root, file, output string) error {
+	if err := checkEnclosingGardens(root, file); err != nil {
+		return err
+	}
+	return checkNoteInGarden(root, file, output)
+}
+
+// A command run from a subfolder must not bypass its enclosing garden's
+// publishing rules. Only use ancestors for refusal, never to redirect writes
+// or select a different config for the current project.
+func checkEnclosingGardens(root *os.Root, file string) error {
+	cwd, err := filepath.Abs(root.Name())
+	if err != nil {
+		return err
+	}
+	cwd, err = filepath.EvalSymlinks(cwd)
+	if err != nil {
+		return err
+	}
+	for dir := cwd; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if info, err := os.Lstat(filepath.Join(dir, outputOwnershipMarker)); err == nil && info.Mode().IsRegular() {
+			garden, err := os.OpenRoot(dir)
+			if err != nil {
+				return err
+			}
+			owned, err := outputDirectoryOwned(garden, ".")
+			garden.Close()
+			if err != nil {
+				return err
+			}
+			if owned {
+				return fmt.Errorf("cannot create %q in output directory %q marked by %q; choose a source folder", file, dir, outputOwnershipMarker)
+			}
+		}
+		parent := filepath.Dir(dir)
+		name := filepath.Join(parent, "leafpress.json")
+		if info, err := os.Stat(name); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		cfg, err := config.Load(name)
+		if err != nil {
+			continue // Only a recognized garden supplies additional restrictions.
+		}
+		rel, err := filepath.Rel(parent, cwd)
+		if err != nil {
+			return err
+		}
+		garden, err := os.OpenRoot(parent)
+		if err != nil {
+			return err
+		}
+		err = checkNoteInGarden(garden, filepath.Join(rel, file), cfg.Build.OutputDir)
+		garden.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkNoteInGarden(root *os.Root, file, output string) error {
 	dir, err := resolveDirectory(root, filepath.Dir(file))
 	if err != nil {
 		return err
@@ -55,7 +117,10 @@ func CheckNoteDestination(root *os.Root, file, output string) error {
 		if err != nil {
 			return err
 		}
-		if strings.EqualFold(parent, dest) || owned {
+		if owned {
+			return fmt.Errorf("cannot create %q in output directory %q marked by %q; choose a source folder", file, parent, filepath.Join(parent, outputOwnershipMarker))
+		}
+		if strings.EqualFold(parent, dest) {
 			return fmt.Errorf("cannot create %q in output directory %q; choose a source folder", file, parent)
 		}
 	}
@@ -65,12 +130,24 @@ func CheckNoteDestination(root *os.Root, file, output string) error {
 // Generated pages are HTML. A Markdown file outside the copied static tree
 // could be someone's only source, even when the output has an ownership marker.
 func checkOutputNotes(root *os.Root, output string) error {
-	dir, err := root.OpenRoot(output)
+	note, err := firstOutputNote(root, output)
 	if err != nil {
 		return err
 	}
+	if note != "" {
+		return fmt.Errorf("refusing to replace %q; move Markdown file %q to a source folder first", output, note)
+	}
+	return nil
+}
+
+func firstOutputNote(root *os.Root, output string) (string, error) {
+	dir, err := root.OpenRoot(output)
+	if err != nil {
+		return "", err
+	}
 	defer dir.Close()
-	return fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+	var note string
+	err = fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -78,11 +155,24 @@ func checkOutputNotes(root *os.Root, output string) error {
 			if name == "static" {
 				return fs.SkipDir
 			}
+			// A previous build can be nested under the new destination.
+			// Only its own copied assets may be discarded with it.
+			if filepath.Base(name) == "static" {
+				owned, err := outputDirectoryOwned(dir, filepath.Dir(name))
+				if err != nil {
+					return err
+				}
+				if owned {
+					return fs.SkipDir
+				}
+			}
 			return nil
 		}
 		if strings.EqualFold(filepath.Ext(name), ".md") {
-			return fmt.Errorf("refusing to replace %q; move Markdown file %q to a source folder first", output, filepath.Join(output, name))
+			note = filepath.Join(output, name)
+			return fs.SkipAll
 		}
 		return nil
 	})
+	return note, err
 }

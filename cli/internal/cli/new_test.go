@@ -124,3 +124,29 @@ func TestRunNewRejectsAliasIntoManagedOutput(t *testing.T) {
 		t.Fatalf("new through output alias: %v", err)
 	}
 }
+
+func TestRunNewRejectsWorkingDirectoryInsideOutput(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	if err := os.WriteFile("leafpress.json", []byte(`{"build":{"outputDir":"dist/site"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"dist/site/notes", "old/notes"} {
+		if err := os.MkdirAll(name, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile("old/.leafpress-output", []byte("leafpress-output-v1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old", "old/notes", "dist/site/notes"} {
+		t.Chdir(filepath.Join(root, name))
+		err := runNew(nil, []string{"nested/private"})
+		if err == nil || !strings.Contains(err.Error(), "output") {
+			t.Fatalf("new from %s: %v", name, err)
+		}
+		if _, err := os.Stat("nested"); !os.IsNotExist(err) {
+			t.Fatalf("created a directory under %s: %v", name, err)
+		}
+	}
+}
