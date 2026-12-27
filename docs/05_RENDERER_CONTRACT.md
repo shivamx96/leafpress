@@ -384,6 +384,11 @@ Each entry in `content.pages`:
 - `title` defaults to the slug; `growth` must be one of
   `seedling` | `budding` | `evergreen`; `readingTime`, when set, overrides the
   computed value and must be positive; timestamps are RFC3339.
+- Page `image` accepts a local path or an absolute HTTP or HTTPS URL without
+  user information. A configured base URL prefixes local paths only. URLs
+  beginning with `//` and other schemes are rejected. When the field is empty
+  the site default applies. For local filenames containing a colon, start
+  the path with `/`. Encode a literal `%` as `%25`.
 - `tags` supplies explicit page metadata. Inline tags found in `markdown`
   (for example, `#notes`) are merged into that list. Tag URLs and grouping
   use lowercase NFC, so canonically equivalent spellings share one page

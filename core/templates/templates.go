@@ -34,12 +34,23 @@ var (
 	templateFuncs   template.FuncMap
 )
 
+// pageImageURL joins validated, HTML-escaped fields without re-encoding
+// remote URLs or interpreting local paths relative to the current note.
+func pageImageURL(base, image string) string {
+	scheme, _, absolute := strings.Cut(image, "://")
+	if base == "" || (absolute && (strings.EqualFold(scheme, "https") || strings.EqualFold(scheme, "http"))) {
+		return image
+	}
+	return base + "/" + strings.TrimPrefix(image, "/")
+}
+
 func init() {
 	templateFuncs = template.FuncMap{
 		"footerText":        htmltemplate.HTMLEscapeString,
 		"growthEmoji":       growthEmoji,
 		"growthDescription": growthDescription,
 		"tagKey":            content.TagKey,
+		"pageImageURL":      pageImageURL,
 		"safeHTML":          func(s string) string { return s },
 		"safeCSS":           func(s string) string { return s },
 		"fontPreloads":      fontPreloads,
@@ -2402,8 +2413,8 @@ const pageTemplate = `
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="{{.Site.Title}}">
   {{if .Site.BaseURL}}<meta property="og:url" content="{{.Site.BaseURL}}{{.Page.Permalink}}">{{end}}
-  {{if .Page.Image}}<meta property="og:image" content="{{if .Site.BaseURL}}{{.Site.BaseURL}}{{end}}{{.Page.Image}}">
-  <meta name="twitter:image" content="{{if .Site.BaseURL}}{{.Site.BaseURL}}{{end}}{{.Page.Image}}">
+  {{if .Page.Image}}<meta property="og:image" content="{{pageImageURL .Site.BaseURL .Page.Image}}">
+  <meta name="twitter:image" content="{{pageImageURL .Site.BaseURL .Page.Image}}">
   {{else if .Site.Image}}<meta property="og:image" content="{{if .Site.BaseURL}}{{.Site.BaseURL}}{{end}}{{.Site.Image}}">
   <meta name="twitter:image" content="{{if .Site.BaseURL}}{{.Site.BaseURL}}{{end}}{{.Site.Image}}">{{end}}
   <meta name="twitter:card" content="{{if or .Page.Image .Site.Image}}summary_large_image{{else}}summary{{end}}">

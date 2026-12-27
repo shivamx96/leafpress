@@ -26,3 +26,36 @@ func TestNativeBaseURLTrailingSlash(t *testing.T) {
 		assertFileContains(t, "_site/"+name, base+"/note/")
 	}
 }
+
+func TestNativeAbsolutePageImage(t *testing.T) {
+	newTestProject(t)
+	cfg := config.Default()
+	cfg.Site.BaseURL = "https://example.org/repo/"
+	cfg.Site.Image = "/fallback.png"
+	if err := os.WriteFile("note.md", []byte("---\nimage: https://cdn.example.org/cover.jpg?w=800&v=2\n---\nNote"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(cfg, Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	const image = `content="https://cdn.example.org/cover.jpg?w=800&amp;v=2"`
+	assertFileContains(t, "_site/note/index.html", `property="og:image" `+image, `name="twitter:image" `+image)
+}
+
+func TestNativeInvalidMetadata(t *testing.T) {
+	for _, tc := range []struct{ file, field, value string }{
+		{"note.md", "image", "//cdn.example.org/cover.jpg"},
+		{"note.md", "image", "ftp://cdn.example.org/cover.jpg"},
+	} {
+		t.Run(tc.field+"="+tc.value, func(t *testing.T) {
+			newTestProject(t)
+			if err := os.WriteFile(tc.file, []byte("---\n"+tc.field+": "+tc.value+"\n---\nNote"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := New(config.Default(), Options{Strict: true}).Build()
+			if err == nil || !strings.Contains(err.Error(), tc.file) || !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("want file and field in error, got %v", err)
+			}
+		})
+	}
+}
