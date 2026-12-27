@@ -81,3 +81,72 @@ func TestGenerateTitleHandlesUnicode(t *testing.T) {
 		t.Fatalf("generateTitle = %q, want %q", got, "Éclair Notes")
 	}
 }
+
+func TestRunNewRejectsConfiguredAndPreviousOutput(t *testing.T) {
+	t.Chdir(t.TempDir())
+	old := cfgFile
+	t.Cleanup(func() { cfgFile = old })
+	cfgFile = "preview.json"
+	if err := os.WriteFile(cfgFile, []byte(`{"build":{"outputDir":"generated/site"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("previous", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("previous/.leafpress-output", []byte("leafpress-output-v1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"generated/site/notes/one", "previous/notes/two"} {
+		if err := runNew(nil, []string{name}); err == nil || !strings.Contains(err.Error(), "output directory") {
+			t.Fatalf("new %s: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Dir(name)); !os.IsNotExist(err) {
+			t.Fatalf("created a directory before refusing %q: %v", name, err)
+		}
+	}
+	if err := runNew(nil, []string{"generated/site-notes/three"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunNewRejectsAliasIntoManagedOutput(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("public/nested", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("public/.leafpress-output", []byte("leafpress-output-v1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("public", "nested"), "alias"); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := runNew(nil, []string{"alias/deeper/note"}); err == nil || !strings.Contains(err.Error(), "output directory") {
+		t.Fatalf("new through output alias: %v", err)
+	}
+}
+
+func TestRunNewRejectsWorkingDirectoryInsideOutput(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	if err := os.WriteFile("leafpress.json", []byte(`{"build":{"outputDir":"dist/site"}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"dist/site/notes", "old/notes"} {
+		if err := os.MkdirAll(name, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile("old/.leafpress-output", []byte("leafpress-output-v1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old", "old/notes", "dist/site/notes"} {
+		t.Chdir(filepath.Join(root, name))
+		err := runNew(nil, []string{"nested/private"})
+		if err == nil || !strings.Contains(err.Error(), "output") {
+			t.Fatalf("new from %s: %v", name, err)
+		}
+		if _, err := os.Stat("nested"); !os.IsNotExist(err) {
+			t.Fatalf("created a directory under %s: %v", name, err)
+		}
+	}
+}

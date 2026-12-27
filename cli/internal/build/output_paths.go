@@ -1,0 +1,178 @@
+package build
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/shivamx96/leafpress/core/config"
+)
+
+// resolveDirectory follows existing parent links but lets the final directories
+// be absent. This lets new validate a destination before creating anything.
+// Actual filesystem operations remain confined to the opened project root.
+func resolveDirectory(root *os.Root, dir string) (string, error) {
+	if !filepath.IsLocal(dir) {
+		return "", fmt.Errorf("directory %q is outside the garden", dir)
+	}
+	base, err := filepath.EvalSymlinks(root.Name())
+	if err != nil {
+		return "", err
+	}
+	var tail string
+	for dir = filepath.Clean(dir); dir != "."; dir = filepath.Dir(dir) {
+		if _, err := root.Stat(dir); err == nil {
+			real, err := filepath.EvalSymlinks(filepath.Join(base, dir))
+			if err != nil {
+				return "", err
+			}
+			relative, err := filepath.Rel(base, real)
+			if err != nil || !filepath.IsLocal(relative) {
+				return "", fmt.Errorf("directory %q is outside the garden", dir)
+			}
+			return filepath.Join(relative, tail), nil
+		} else if !os.IsNotExist(err) {
+			return "", err
+		}
+		tail = filepath.Join(filepath.Base(dir), tail)
+	}
+	return filepath.Join(".", tail), nil
+}
+
+// CheckNoteDestination keeps new notes out of the selected output, even
+// before the first build, and out of older Leafpress-generated directories.
+func CheckNoteDestination(root *os.Root, file, output string) error {
+	if err := checkEnclosingGardens(root, file); err != nil {
+		return err
+	}
+	return checkNoteInGarden(root, file, output)
+}
+
+// A command run from a subfolder must not bypass its enclosing garden's
+// publishing rules. Only use ancestors for refusal, never to redirect writes
+// or select a different config for the current project.
+func checkEnclosingGardens(root *os.Root, file string) error {
+	cwd, err := filepath.Abs(root.Name())
+	if err != nil {
+		return err
+	}
+	cwd, err = filepath.EvalSymlinks(cwd)
+	if err != nil {
+		return err
+	}
+	for dir := cwd; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if info, err := os.Lstat(filepath.Join(dir, outputOwnershipMarker)); err == nil && info.Mode().IsRegular() {
+			garden, err := os.OpenRoot(dir)
+			if err != nil {
+				return err
+			}
+			owned, err := outputDirectoryOwned(garden, ".")
+			garden.Close()
+			if err != nil {
+				return err
+			}
+			if owned {
+				return fmt.Errorf("cannot create %q in output directory %q marked by %q; choose a source folder", file, dir, outputOwnershipMarker)
+			}
+		}
+		parent := filepath.Dir(dir)
+		name := filepath.Join(parent, "leafpress.json")
+		if info, err := os.Stat(name); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		cfg, err := config.Load(name)
+		if err != nil {
+			continue // Only a recognized garden supplies additional restrictions.
+		}
+		rel, err := filepath.Rel(parent, cwd)
+		if err != nil {
+			return err
+		}
+		garden, err := os.OpenRoot(parent)
+		if err != nil {
+			return err
+		}
+		err = checkNoteInGarden(garden, filepath.Join(rel, file), cfg.Build.OutputDir)
+		garden.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkNoteInGarden(root *os.Root, file, output string) error {
+	dir, err := resolveDirectory(root, filepath.Dir(file))
+	if err != nil {
+		return err
+	}
+	dest, err := resolveDirectory(root, output)
+	if err != nil {
+		return err
+	}
+	for parent := dir; parent != "."; parent = filepath.Dir(parent) {
+		owned, err := outputDirectoryOwned(root, parent)
+		if err != nil {
+			return err
+		}
+		if owned {
+			return fmt.Errorf("cannot create %q in output directory %q marked by %q; choose a source folder", file, parent, filepath.Join(parent, outputOwnershipMarker))
+		}
+		if strings.EqualFold(parent, dest) {
+			return fmt.Errorf("cannot create %q in output directory %q; choose a source folder", file, parent)
+		}
+	}
+	return nil
+}
+
+// Generated pages are HTML. A Markdown file outside the copied static tree
+// could be someone's only source, even when the output has an ownership marker.
+func checkOutputNotes(root *os.Root, output string) error {
+	note, err := firstOutputNote(root, output)
+	if err != nil {
+		return err
+	}
+	if note != "" {
+		return fmt.Errorf("refusing to replace %q; move Markdown file %q to a source folder first", output, note)
+	}
+	return nil
+}
+
+func firstOutputNote(root *os.Root, output string) (string, error) {
+	dir, err := root.OpenRoot(output)
+	if err != nil {
+		return "", err
+	}
+	defer dir.Close()
+	var note string
+	err = fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if name == "static" {
+				return fs.SkipDir
+			}
+			// A previous build can be nested under the new destination.
+			// Only its own copied assets may be discarded with it.
+			if filepath.Base(name) == "static" {
+				owned, err := outputDirectoryOwned(dir, filepath.Dir(name))
+				if err != nil {
+					return err
+				}
+				if owned {
+					return fs.SkipDir
+				}
+			}
+			return nil
+		}
+		if strings.EqualFold(filepath.Ext(name), ".md") {
+			note = filepath.Join(output, name)
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return note, err
+}

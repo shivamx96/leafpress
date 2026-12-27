@@ -531,6 +531,9 @@ func (b *Builder) prepareStagedOutput() (*outputTransaction, error) {
 
 func (tx *outputTransaction) commit(promoteHook func() error) error {
 	if tx.finalExists {
+		if err := checkOutputNotes(tx.root, tx.finalDir); err != nil {
+			return err
+		}
 		backupDir, err := unusedManagedSibling(tx.root, tx.finalDir, outputBackupInfix)
 		if err != nil {
 			return fmt.Errorf("reserve backup path: %w", err)
