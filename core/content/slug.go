@@ -74,8 +74,9 @@ func sourceRoute(relPath string) string {
 		if route == "." {
 			route = ""
 		}
-	}
-	if route == "index" {
+	} else if route == "index" {
+		// Only the root index.md names home. The directory containing
+		// index/_index.md is a regular section.
 		route = ""
 	}
 	return route

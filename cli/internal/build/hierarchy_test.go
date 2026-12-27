@@ -333,3 +333,32 @@ func TestBuildRejectsAncestorDocumentCollision(t *testing.T) {
 		})
 	}
 }
+
+func TestIndexFolderHasOwnLandingPage(t *testing.T) {
+	for _, home := range []string{"index.md", "_index.md"} {
+		t.Run(home, func(t *testing.T) {
+			dir := newTestProject(t)
+			if err := os.Mkdir(filepath.Join(dir, "index"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			for name, body := range map[string]string{
+				home:              "Home introduction",
+				"index/_index.md": "Section introduction",
+				"index/note.md":   "Child note",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := New(config.Default(), Options{}).Build(); err != nil {
+				t.Fatal(err)
+			}
+			root := readFile(t, filepath.Join(dir, "_site", "index.html"))
+			section := readFile(t, filepath.Join(dir, "_site", "index", "index.html"))
+			if !strings.Contains(root, "Home introduction") || !strings.Contains(section, "Section introduction") ||
+				!strings.Contains(section, `href="/index/note/"`) {
+				t.Error("expected a separate homepage and a section listing its child note")
+			}
+		})
+	}
+}

@@ -30,6 +30,9 @@ func TestScannerPathDerivations(t *testing.T) {
 		permalink string
 	}{
 		{path: "index.md", slug: "", output: "index.html", permalink: "/"},
+		{path: "_index.md", slug: "", output: "index.html", permalink: "/"},
+		{path: "index/_index.md", slug: "index", output: filepath.Join("index", "index.html"), permalink: "/index/"},
+		{path: "notes/index.md", slug: "notes/index", output: filepath.Join("notes", "index", "index.html"), permalink: "/notes/index/"},
 		{path: "notes/hello.md", slug: "notes/hello", output: filepath.Join("notes", "hello", "index.html"), permalink: "/notes/hello/"},
 		{path: "notes/_index.md", slug: "notes", output: filepath.Join("notes", "index.html"), permalink: "/notes/"},
 		{path: "notes/migration_index.md", slug: "notes/migration_index", output: filepath.Join("notes", "migration_index", "index.html"), permalink: "/notes/migration_index/"},
