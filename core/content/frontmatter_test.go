@@ -295,3 +295,22 @@ func TestMisplacedPublicationFrontmatter(t *testing.T) {
 		}
 	}
 }
+
+func TestFrontmatterReadingTime(t *testing.T) {
+	for _, value := range []string{"0", "-1", "1.5", "1.0", "many", "true"} {
+		_, _, err := ParseFrontmatter("---\nreadingTime: " + value + "\n---\nBody")
+		if err == nil || !strings.Contains(err.Error(), "readingTime must be a positive integer") {
+			t.Errorf("%s: %v", value, err)
+		}
+	}
+	for _, fields := range []string{"", "readingTime: null", "title: Note"} {
+		fm, _, err := ParseFrontmatter("---\n" + fields + "\n---\nBody")
+		if err != nil || fm.ReadingTime != nil {
+			t.Errorf("automatic reading time: %+v, %v", fm, err)
+		}
+	}
+	fm, _, err := ParseFrontmatter("---\nreadingTime: 7\n---\nBody")
+	if err != nil || fm.ReadingTime == nil || *fm.ReadingTime != 7 {
+		t.Errorf("reading time: %+v, %v", fm, err)
+	}
+}
