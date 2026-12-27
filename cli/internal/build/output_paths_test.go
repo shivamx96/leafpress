@@ -8,7 +8,7 @@ import (
 	"github.com/shivamx96/leafpress/core/config"
 )
 
-func TestBuildSkipsCurrentAndPreviousOutput(t *testing.T) {
+func TestNativeBuildSkipsCurrentAndPreviousOutput(t *testing.T) {
 	for _, dest := range []string{"generated/public", "next"} {
 		t.Run(dest, func(t *testing.T) {
 			newTestProject(t)
@@ -52,7 +52,7 @@ func TestBuildSkipsCurrentAndPreviousOutput(t *testing.T) {
 	}
 }
 
-func TestIrregularMarkerDoesNotAuthorizeReplacingOutput(t *testing.T) {
+func TestNativeIrregularMarkerDoesNotAuthorizeReplacingOutput(t *testing.T) {
 	newTestProject(t)
 	marker := filepath.Join("_site", outputOwnershipMarker)
 	if err := os.MkdirAll(marker, 0755); err != nil {
@@ -68,7 +68,30 @@ func TestIrregularMarkerDoesNotAuthorizeReplacingOutput(t *testing.T) {
 	assertFileContains(t, file, "Keep me")
 }
 
-func TestBuildOnlyPrunesValidOutputMarkers(t *testing.T) {
+func TestNativePreviousOutputWarnsAboutHiddenNotes(t *testing.T) {
+	newTestProject(t)
+	cfg := config.Default()
+	cfg.Build.OutputDir = "public"
+	if _, err := New(cfg, Options{Offline: true}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	const note = "public/mine.md"
+	if err := os.WriteFile(note, []byte("Unnoticed source"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Build.OutputDir = "dist"
+	stats, err := New(cfg, Options{Offline: true}).Build()
+	if err != nil || stats.WarningCount != 1 {
+		t.Fatalf("expected one warning about the previous output, got %+v, %v", stats, err)
+	}
+	assertFileNotContains(t, "dist/search-index.json", "Unnoticed source")
+	if _, err := New(cfg, Options{Offline: true, Strict: true}).Build(); err == nil {
+		t.Fatal("strict build ignored source file hidden by old output marker")
+	}
+	assertFileContains(t, note, "Unnoticed source")
+}
+
+func TestNativeBuildOnlyPrunesValidOutputMarkers(t *testing.T) {
 	newTestProject(t)
 	for _, dir := range []string{"public", "other", "old"} {
 		if err := os.Mkdir(dir, 0755); err != nil {

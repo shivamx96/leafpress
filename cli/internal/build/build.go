@@ -256,7 +256,24 @@ func (b *Builder) Build() (result *Stats, resultErr error) {
 		return nil, fmt.Errorf("resolve output directory: %w", err)
 	}
 	scanner.SkipDir = func(rel string) (bool, error) {
-		return isOutputDir(outputTx.root, rel, destination)
+		if isCurrentOutput(outputTx.root, rel, destination) {
+			return true, nil
+		}
+		owned, err := isPreviousOutput(outputTx.root, rel)
+		if err != nil || !owned {
+			return false, err
+		}
+		// A hidden marker can outlive a site when a folder is repurposed.
+		// Warn without parsing or publishing the possible source material.
+		note, err := firstOutputNote(outputTx.root, rel)
+		if err != nil {
+			return false, err
+		}
+		if note != "" {
+			fmt.Printf("  warning: skipping Markdown file %q in previous output marked by %q; move notes to a source folder\n", note, filepath.Join(rel, outputOwnershipMarker))
+			stats.WarningCount++
+		}
+		return true, nil
 	}
 	pages, err := scanner.Scan()
 	if err != nil {

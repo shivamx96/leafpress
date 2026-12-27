@@ -42,21 +42,21 @@ func resolveDirectory(root *os.Root, dir string) (string, error) {
 	return filepath.Join(".", tail), nil
 }
 
-// isOutputDir matches the selected destination or a previous Leafpress
-// build. A name like public alone says nothing about ownership.
-func isOutputDir(root *os.Root, dir, destination string) (bool, error) {
+func isCurrentOutput(root *os.Root, dir, destination string) bool {
 	if dir == destination {
-		return true, nil
+		return true
 	}
 	// Match a different spelling only on volumes where it is the same
 	// directory. On case-sensitive systems both can be real directories.
 	if strings.EqualFold(dir, destination) {
 		a, errA := root.Stat(dir)
 		b, errB := root.Stat(destination)
-		if errA == nil && errB == nil && os.SameFile(a, b) {
-			return true, nil
-		}
+		return errA == nil && errB == nil && os.SameFile(a, b)
 	}
+	return false
+}
+
+func isPreviousOutput(root *os.Root, dir string) (bool, error) {
 	owned, err := outputDirectoryOwned(root, dir)
 	// An irregular marker must prevent replacement of the destination,
 	// but it cannot establish ownership of an ordinary source folder.
