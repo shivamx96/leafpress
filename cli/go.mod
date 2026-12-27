@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
-	github.com/shivamx96/leafpress/core v1.1.7-0.20261227142542-0cf5a98a1746
+	github.com/shivamx96/leafpress/core v1.1.7-0.20261227142619-2d4901de5d60
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/mod v0.42.0
 )
