@@ -1004,7 +1004,10 @@ html.lp-no-js .lp-nav .lp-nav-tools {
 }
 
 .lp-graph-link {
-  transition: all 0.2s ease;
+  stroke: #d0d0d0;
+  stroke-width: 1.5;
+  opacity: 0.5;
+  transition: stroke 0.2s, stroke-width 0.2s, opacity 0.2s;
 }
 
 @media (max-width: 600px) {
@@ -1025,7 +1028,17 @@ html.lp-no-js .lp-nav .lp-nav-tools {
 }
 
 [data-theme="dark"] .lp-graph-link {
-  stroke: #444444 !important;
+  stroke: #444444;
+}
+
+.lp-graph-links--dimmed .lp-graph-link {
+  opacity: 0.05;
+}
+
+.lp-graph-link.lp-graph-link--active {
+  stroke: var(--lp-accent);
+  stroke-width: 2.5;
+  opacity: 0.8;
 }
 
 [data-theme="dark"] .lp-graph-node {
