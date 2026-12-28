@@ -28,6 +28,8 @@ clear emphasis, *italic text* needs a distinct voice, and `inline code` should
 sit naturally on the baseline. Visit the [[notes/connections|connected note]]
 or return to [[The Theme Garden|the garden entrance]].
 
+The ==lab notes== measure H~2~O in cm^3^.
+
 ### A third-level heading
 
 The heading scale should remain obvious without overwhelming short notes.

@@ -2225,3 +2225,16 @@ func TestSubscriptFeatureInBridge(t *testing.T) {
 		}
 	}
 }
+
+func TestHighlightInBridge(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[{"slug":"note","markdown":"==Keep this==.\n\n## ==Heading==\n\n==<b>text</b>=="}]}}`)
+	html := pageHTML(t, out, "note")
+	for _, s := range []string{`<mark>Keep this</mark>.`, `href="#heading"`, `<mark>&lt;b&gt;text&lt;/b&gt;</mark>`, `name="description" content="Keep this. Heading`} {
+		if !strings.Contains(html, s) {
+			t.Errorf("missing %s", s)
+		}
+	}
+	if !strings.Contains(artifact(t, out, "search-index.json").Content, "Keep this. Heading") {
+		t.Error("highlight delimiters leaked into search")
+	}
+}

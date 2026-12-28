@@ -565,3 +565,39 @@ for (const theme of themes) {
     }
   });
 }
+
+for (const theme of themes) {
+  test(`${theme} keeps inline scripts and highlights legible`, async ({ page }) => {
+    for (const colorScheme of colorSchemes) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`/${fixtureName(theme, "base", "base")}/notes/components/`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      const mark = page.locator(".lp-content mark", { hasText: "lab notes" });
+      await expect(mark).toBeVisible();
+      const paragraph = mark.locator("..");
+      await expect(paragraph.locator("sub")).toHaveText("2");
+      await expect(paragraph.locator("sup")).toHaveText("3");
+      await expect(paragraph.locator("sub")).toHaveCSS("vertical-align", "sub");
+      await expect(paragraph.locator("sup")).toHaveCSS("vertical-align", "super");
+      const bodySize = await numericFontSize(paragraph);
+      for (const tag of ["sub", "sup"]) {
+        await expect(paragraph.locator(tag)).toHaveCSS("line-height", "0px");
+        expect(await numericFontSize(paragraph.locator(tag))).toBeLessThan(bodySize);
+      }
+      const contrast = await mark.evaluate((el) => {
+        const luminance = (rgb) => {
+          const [r, g, b] = rgb.match(/\d+/g).map(channel => {
+            const v = Number(channel) / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(el);
+        const a = luminance(style.color);
+        const b = luminance(style.backgroundColor);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}

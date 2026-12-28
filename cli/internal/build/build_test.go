@@ -1286,3 +1286,15 @@ func TestNativeSuperscript(t *testing.T) {
 	assertFileContains(t, "_site/note/index.html", "Use m<sup>2</sup> and x<sup>12</sup>.", "Use m2 and x12.", `href="#area-m2"`)
 	assertFileContains(t, "_site/search-index.json", "Use m2 and x12.")
 }
+
+func TestNativeHighlight(t *testing.T) {
+	newTestProject(t)
+	if err := os.WriteFile("note.md", []byte("Choose ==one **word**==."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(config.Default(), Options{}).Build(); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContains(t, "_site/note/index.html", "Choose <mark>one <strong>word</strong></mark>.", `name="description" content="Choose one word."`)
+	assertFileContains(t, "_site/search-index.json", "Choose one word.")
+}

@@ -165,7 +165,8 @@ change those sizes or invert the hierarchy between heading levels.
 Sharing and subscript are opt-in. The other features default to enabled.
 With `features.subscript` enabled, `H~2~O` renders as `H<sub>2</sub>O`.
 Otherwise single tildes keep their strikethrough meaning. Double tildes
-always mean strikethrough. Both renderers accept `x^2^` for superscript.
+always mean strikethrough. Both renderers accept `x^2^` for superscript
+and `==text==` for highlighting.
 The JSON renderer still escapes author-supplied HTML.
 
 `search-index.json` is emitted regardless of the
