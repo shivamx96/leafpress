@@ -2215,3 +2215,13 @@ func TestSuperscriptInBridge(t *testing.T) {
 		t.Fatal("expected native superscript, escaped HTML and contiguous text")
 	}
 }
+
+func TestSubscriptFeatureInBridge(t *testing.T) {
+	for _, tc := range []struct{ features, tag string }{{"{}", "del"}, {`{"subscript":false}`, "del"}, {`{"subscript":true}`, "sub"}} {
+		out := runJSON(t, `{"config":{"features":`+tc.features+`},"content":{"pages":[{"slug":"chemistry","markdown":"H~2~O ~~old~~ <sub>raw</sub>"}]}}`)
+		html := pageHTML(t, out, "chemistry")
+		if !strings.Contains(html, "H<"+tc.tag+">2</"+tc.tag+">O <del>old</del> &lt;sub&gt;raw&lt;/sub&gt;") || !strings.Contains(artifact(t, out, "search-index.json").Content, "H2O old") {
+			t.Errorf("unexpected subscript rendering with features %s", tc.features)
+		}
+	}
+}

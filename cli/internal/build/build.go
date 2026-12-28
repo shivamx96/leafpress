@@ -796,7 +796,10 @@ const (
 // renderMarkdown reports the same diagnostics for initial builds, edits,
 // and notes whose links stop resolving when another page disappears.
 func (b *Builder) renderMarkdown(pages []*content.Page, basePath string) int {
-	warnings := content.RenderPages(pages, b.cfg.Features.Wikilinks, b.linkResolver, basePath)
+	renderer := content.NewRendererWithOptions(b.linkResolver, content.RendererOptions{
+		BasePath: basePath, Wikilinks: b.cfg.Features.Wikilinks, Subscript: b.cfg.Features.Subscript,
+	})
+	warnings := renderer.RenderPages(pages)
 	pinSEODescriptions(pages)
 	if b.opts.Verbose || b.opts.Strict {
 		for _, warning := range warnings {

@@ -278,7 +278,9 @@ func Render(in *Input) (*Output, error) {
 		resolver.AddAlias(ip.Title, pages[i])
 	}
 	sitegen.BuildPageLinks(pages, resolver, cfg.Features)
-	renderer := content.NewRenderer(resolver, cfg.Features.Wikilinks, basePath)
+	renderer := content.NewRendererWithOptions(resolver, content.RendererOptions{
+		BasePath: basePath, Wikilinks: cfg.Features.Wikilinks, Subscript: cfg.Features.Subscript,
+	})
 	renderer.SetPlainBrokenLinks(true)
 	// Raw HTML in author markdown renders as visibly escaped text; this
 	// bridge serves multi-tenant user content to third parties.

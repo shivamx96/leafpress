@@ -158,6 +158,23 @@ like `x^2+y^2` and `x^-1+y^-1` literal. Use inline code for equations that
 must keep their exact notation, or escape the opening caret with a
 backslash. [Footnotes](#footnotes) keep their usual syntax.
 
+### Subscript
+
+By default, `~old~` and `~~old~~` both strike through text. To write
+formulas like `H~2~O` (H₂O), enable `subscript` inside the `features` object
+in `leafpress.json`.
+
+```json
+{
+  "features": { "subscript": true }
+}
+```
+
+Use double tildes for strikethrough before switching. With this setting,
+single tildes mark a subscript without spaces, just like carets mark a
+superscript. You can combine the two, as in `SO~4~^2-^` for SO₄²⁻.
+Escape a tilde with a backslash to keep it literal.
+
 ### Tables
 
 Use pipes to separate columns in Markdown tables. On narrow screens, scroll

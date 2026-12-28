@@ -55,6 +55,7 @@ the historical `config.Default()` values.
     "toc": true,
     "backlinks": true,
     "wikilinks": true,
+    "subscript": false,
     "rss": true,
     "sharing": false
   },
@@ -83,7 +84,7 @@ the historical `config.Default()` values.
 | | `listColumns` | `2` |
 | | `background` | light/dark theme defaults |
 | `features` | `graph` `search` `toc` `backlinks` `wikilinks` `rss` | `true` |
-| | `sharing` | `false` |
+| | `sharing` `subscript` | `false` |
 | `navigation` | `mode` | `"automatic"` |
 | | `includeTags` | `false` |
 | | `items` | `[]` |
@@ -161,10 +162,13 @@ change those sizes or invert the hierarchy between heading levels.
 
 ### `features`
 
-The seven reader-feature toggles, grouped. Six default to `true`; `sharing`
-defaults to `false` in both the CLI and the renderer. Introducing a config
-never flips a feature on or off
-relative to omitting it. `search-index.json` is emitted regardless of the
+Sharing and subscript are opt-in. The other features default to enabled.
+With `features.subscript` enabled, `H~2~O` renders as `H<sub>2</sub>O`.
+Otherwise single tildes keep their strikethrough meaning. Double tildes
+always mean strikethrough. Both renderers accept `x^2^` for superscript.
+The JSON renderer still escapes author-supplied HTML.
+
+`search-index.json` is emitted regardless of the
 `search` toggle (it also powers hover link previews); `search` only controls
 the search UI.
 
