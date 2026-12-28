@@ -83,10 +83,19 @@ for (const theme of ["classic", "aurora", "paper", "quiet", "terminal"]) {
     await expect(page.locator(".lp-search-toggle")).toBeFocused();
     await page.locator(".lp-graph-toggle").click();
     await expect(page.locator(".lp-graph-node").first()).toBeVisible();
-    for (const key of ["Tab", "Shift+Tab"]) {
-      await page.keyboard.press(key);
-      await expect(page.locator(".lp-graph-close")).toBeFocused();
-    }
+    const current = page.getByRole("button", { name: "Component Gallery", exact: true });
+    await page.keyboard.press("Tab");
+    await expect(current).toBeFocused();
+    await expect(current).toHaveAttribute("aria-current", "page");
+    await expect(current).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator(".lp-graph-close")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(current).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(current).not.toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".lp-graph-close")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".lp-graph-overlay")).not.toHaveClass(/lp-graph-overlay--open/);
     await expect(page.locator(".lp-graph-toggle")).toBeFocused();

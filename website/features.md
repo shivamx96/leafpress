@@ -27,12 +27,18 @@ Everything you need to build a digital garden, nothing you don't.
 **Footnotes** — Add references with `[^1]` and definitions with `[^1]: ...`. Renders as superscript links with a footnote section at the bottom.
 
 **Growth Stages** — Track note maturity with `growth: seedling`, `budding`, or `evergreen`.
+Hover over the symbol or tab to it to read the description. In a list,
+tab to the note link to see its growth stage.
 
 ## Discovery
 
 **Full-Text Search** — Fast client-side search. Works offline, no external services.
 
 **Graph View** — Hover over a node to highlight its connections. Click once to keep them highlighted and again to open the note. Click the background to clear the selection.
+
+With the graph open, press Tab to focus a node. Use the arrow keys to
+move between nodes or Home and End to jump to the first and last. Press
+Enter or Space once to select a node and again to open the note.
 
 Press Ctrl+K or ⌘K to open search. In search and graph view, Tab and
 Shift+Tab cycle through the dialog controls. Escape closes the dialog
