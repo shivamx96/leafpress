@@ -251,6 +251,10 @@ func TestIncrementalStaticDeletionRemovesOutput(t *testing.T) {
 func TestIncrementalInlineTagChangesRebuildTagPages(t *testing.T) {
 	dir := newTestProject(t)
 	notePath := filepath.Join(dir, "note.md")
+	// Unrelated listings should only be rebuilt if the navigation changes.
+	if err := os.WriteFile("other.md", []byte("# Other\n\n#unrelated"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	b := New(config.Default(), Options{})
 	if _, err := b.Build(); err != nil {
 		t.Fatal(err)
@@ -283,6 +287,24 @@ func TestIncrementalInlineTagChangesRebuildTagPages(t *testing.T) {
 		t.Fatalf("removed inline tag page still exists: %v", err)
 	}
 	assertFileContains(t, filepath.Join(dir, "_site", "tags", "beta", "index.html"), ">Note<")
+
+	// Changing both the title and the tag must also create the new listing
+	// and remove the old one while refreshing the unrelated listing.
+	if err := os.WriteFile(notePath, []byte("---\ntitle: Renamed\n---\nNow tracking #gamma.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	stats, err = b.RebuildIncremental(notePath, ChangeModify)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.TagsRebuilt != 3 {
+		t.Fatalf("TagsRebuilt = %d, want 3", stats.TagsRebuilt)
+	}
+	if _, err := os.Stat("_site/tags/beta"); !os.IsNotExist(err) {
+		t.Fatalf("removed tag still exists after rename: %v", err)
+	}
+	assertFileContains(t, "_site/tags/gamma/index.html", ">Renamed<")
+	assertFileContains(t, "_site/tags/unrelated/index.html", ">Renamed</a>")
 }
 
 func TestFailedConfigRebuildRestoresPreviousBuilderState(t *testing.T) {
@@ -653,10 +675,14 @@ func TestSectionReferencesRefreshInPreview(t *testing.T) {
 	assertFileContains(t, note, `class="lp-backlink" href="/base/notes/"`, `data-lp-section-url="/base/notes/"`)
 }
 
-func TestIncrementalNotFoundNavigation(t *testing.T) {
+func TestIncrementalNavigationOnGeneratedPages(t *testing.T) {
 	for _, mode := range []string{config.NavAutomatic, config.NavExplicit} {
 		t.Run(mode, func(t *testing.T) {
 			dir := newTestProject(t)
+			// None of the edited pages belong to either tag.
+			if err := os.WriteFile("tagged.md", []byte("---\ntags: [books, music]\n---\n# Shelf"), 0644); err != nil {
+				t.Fatal(err)
+			}
 			cfg := config.Default()
 			cfg.Navigation.Mode = mode
 			if mode == config.NavExplicit {
@@ -681,19 +707,31 @@ func TestIncrementalNotFoundNavigation(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if _, err := b.RebuildIncremental(src, change); err != nil {
+				stats, err := b.RebuildIncremental(src, change)
+				if err != nil {
 					t.Fatal(err)
 				}
-				if mode == config.NavExplicit {
-					assertFileContains(t, "_site/404.html", ">Fixed</a>")
-					assertFileNotContains(t, "_site/404.html", "/sample/", "/topics/")
-					return
+				if stats.FullRebuild {
+					t.Fatal("unexpected full rebuild")
 				}
-				if visible != "" {
-					assertFileContains(t, "_site/404.html", visible)
+				if mode == config.NavExplicit && stats.TagsRebuilt != 0 {
+					t.Errorf("unchanged explicit navigation rebuilt %d unrelated tags", stats.TagsRebuilt)
 				}
-				if absent != "" {
-					assertFileNotContains(t, "_site/404.html", absent)
+				for _, output := range []string{
+					"_site/404.html", "_site/tags/index.html",
+					"_site/tags/books/index.html", "_site/tags/music/index.html",
+				} {
+					if mode == config.NavExplicit {
+						assertFileContains(t, output, ">Fixed</a>")
+						assertFileNotContains(t, output, "/sample/", "/topics/")
+						continue
+					}
+					if visible != "" {
+						assertFileContains(t, output, visible)
+					}
+					if absent != "" {
+						assertFileNotContains(t, output, absent)
+					}
 				}
 			}
 			const note = "---\ntitle: Sample Title\n---\nBody"
@@ -706,6 +744,7 @@ func TestIncrementalNotFoundNavigation(t *testing.T) {
 			check("sample.md", "", ChangeDelete, "", "/sample/")
 			check("topics/_index.md", "---\ntitle: Old Section\n---\n", ChangeCreate, "Old Section", "")
 			check("topics/_index.md", "---\ntitle: New Section\n---\n", ChangeModify, "New Section", "Old Section")
+			check("topics/_index.md", "", ChangeDelete, "", "New Section")
 		})
 	}
 }

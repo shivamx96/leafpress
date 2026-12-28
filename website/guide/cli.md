@@ -73,6 +73,10 @@ and stylesheets use that path. Root-relative Markdown links such as
 `/other/` also work. A page with a dotted slug like `v1.0` is available
 at both `/v1.0/` and `/v1.0`.
 
+When you rename a section, add a top-level note or take one out of
+publication, preview updates automatic navigation on the tag index and
+every tag page, even if the note has no tags.
+
 Renaming a Markdown note triggers a full preview rebuild so that the old
 URL and search entry disappear together. Use `leafpress serve --verbose`
 to see the source note and target of broken wiki-links as you edit notes
