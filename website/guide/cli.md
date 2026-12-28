@@ -75,7 +75,9 @@ at both `/v1.0/` and `/v1.0`.
 
 When you rename a section, add a top-level note or take one out of
 publication, preview updates automatic navigation on the tag index and
-every tag page, even if the note has no tags.
+every tag page, even if the note has no tags. Adding or restoring a note
+keeps navigation, backlinks and equally ranked search results in the
+same order as a full build.
 
 Renaming a Markdown note triggers a full preview rebuild so that the old
 URL and search entry disappear together. Use `leafpress serve --verbose`
