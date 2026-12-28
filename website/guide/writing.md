@@ -146,6 +146,18 @@ and numbers. Repeated headings get unique suffixes. A heading made entirely
 of punctuation or emoji uses `heading` as its starting ID. On pages with
 the table of contents hidden, existing heading IDs still work as bookmarks.
 
+### Superscript
+
+Write `x^2^` for x² or `10^-3^` for 10⁻³. Put the opening caret directly
+after the base, as in `(x+y)^2^` or `*x*^2^`. Use plain text without spaces
+between the carets. This works in headings and table cells.
+
+Leave a space before the next word, including in languages normally
+written without spaces. Leafpress leaves ambiguous pairs in expressions
+like `x^2+y^2` and `x^-1+y^-1` literal. Use inline code for equations that
+must keep their exact notation, or escape the opening caret with a
+backslash. [Footnotes](#footnotes) keep their usual syntax.
+
 ### Tables
 
 Use pipes to separate columns in Markdown tables. On narrow screens, scroll

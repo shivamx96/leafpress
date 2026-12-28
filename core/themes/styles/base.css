@@ -28,6 +28,11 @@
   font-size: var(--lp-font-base);
 }
 
+.lp-content sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
 .lp-nav-title {
   font-size: var(--lp-font-lg);
 }
