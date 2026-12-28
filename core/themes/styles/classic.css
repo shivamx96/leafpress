@@ -806,8 +806,13 @@ html.lp-no-js .lp-nav .lp-nav-tools {
   font-size: var(--lp-font-sm);
 }
 
-.lp-content p code,
-.lp-content li code {
+.lp-content :is(h1, h2, h3, h4, h5, h6) code {
+  font-size: max(var(--lp-font-sm), 0.875em);
+}
+
+.lp-content code:not(pre code) {
+  text-transform: none;
+  letter-spacing: normal;
   background-color: var(--lp-code-bg);
   padding: 0.15em 0.4em;
   border-radius: var(--lp-radius-sm);

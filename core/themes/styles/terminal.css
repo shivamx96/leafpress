@@ -494,8 +494,7 @@ html {
   color: var(--lp-terminal-panel);
 }
 
-.lp-content p code,
-.lp-content li code {
+.lp-content code:not(pre code) {
   padding: 0.08rem 0.28rem;
   border: 1px solid var(--lp-terminal-rule);
   border-radius: 0;
