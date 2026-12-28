@@ -4,13 +4,14 @@ date: 2026-01-06
 toc: false
 ---
 
-## Unreleased
+## v1.2.0
+*December 28, 2026*
 
-- Inline code now has the same background and padding in headings and tables as in paragraphs. Code blocks inside lists keep their block styling.
-- Use the keyboard to explore graph connections, open notes and read growth stage descriptions.
-- Highlighted graph connections now follow the accent color in every theme, including when you switch between light and dark mode.
-- Adding or restoring a note in preview now keeps navigation, backlinks, graph data and tied search results in the same order as a clean build.
-- Live preview now refreshes automatic navigation on the tag index and every tag page when you rename a section or add, rename or remove a top-level note.
+- Added superscripts (`x^2^`), highlights (`==text==`) and [opt-in subscripts](/guide/writing/#subscript) (`H~2~O`).
+- Link to [headings](/guide/wiki-links/#heading-links) with `[[note#Heading]]` or `[[#Heading]]`.
+- Explore the graph and read growth descriptions with the keyboard.
+- Fixed graph highlights and inline code styling across themes.
+- Fixed stale navigation and inconsistent note ordering in live preview.
 
 ## v1.1.8
 *December 28, 2026*
