@@ -567,6 +567,47 @@ for (const theme of themes) {
 }
 
 for (const theme of themes) {
+  test(`${theme} styles inline code in headings and tables without changing code blocks`, async ({ page }) => {
+    for (const colorScheme of colorSchemes) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`/${fixtureName(theme, "base", "base")}/notes/components/`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+
+      const codeStyle = (selector) => page.locator(".lp-content " + selector).first().evaluate(el => {
+        const style = getComputedStyle(el);
+        return {
+          background: style.backgroundColor,
+          border: style.border,
+          radius: style.borderRadius,
+          font: style.fontFamily,
+          transform: style.textTransform,
+          spacing: style.letterSpacing,
+          padded: parseFloat(style.paddingLeft) > 0
+        };
+      });
+      const inline = await codeStyle("p code");
+      expect(inline.padded).toBe(true);
+      expect(inline.transform).toBe("none");
+      expect(inline.spacing).toBe("normal");
+      expect(inline.background).not.toBe("rgba(0, 0, 0, 0)");
+      for (const selector of ["li code", "h3 code", "th code", "td code"]) {
+        expect(await codeStyle(selector), selector).toEqual(inline);
+      }
+      const heading = page.locator(".lp-content h3").filter({ has: page.locator("code") }).first();
+      expect(await numericFontSize(heading.locator("code"))).toBeGreaterThanOrEqual(
+        0.85 * await numericFontSize(heading)
+      );
+
+      // A code fence nested in a list is still a block.
+      const block = await codeStyle("pre code");
+      expect(block.padded).toBe(false);
+      await page.locator(".lp-content pre").first().evaluate(pre => {
+        document.querySelector(".lp-content li").appendChild(pre);
+      });
+      expect(await codeStyle("li pre code")).toEqual(block);
+    }
+  });
+
   test(`${theme} keeps inline scripts and highlights legible`, async ({ page }) => {
     for (const colorScheme of colorSchemes) {
       await page.emulateMedia({ colorScheme });

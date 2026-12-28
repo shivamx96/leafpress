@@ -30,7 +30,7 @@ or return to [[The Theme Garden|the garden entrance]].
 
 The ==lab notes== measure H~2~O in cm^3^.
 
-### A third-level heading
+### A `third-level` heading
 
 The heading scale should remain obvious without overwhelming short notes.
 
@@ -42,7 +42,7 @@ Small headings still need enough weight and spacing to divide nearby ideas.
 
 1. Establish the reading rhythm.
 2. Compare component treatments.
-3. Check the same page in dark mode.
+3. Check the same page in `dark` mode.
 
 - [x] Render the article shell
 - [x] Generate search and graph data
@@ -56,9 +56,9 @@ Small headings still need enough weight and spacing to divide nearby ideas.
 
 ## Data table
 
-| Surface | Quiet theme | Expressive theme | Narrow viewport |
+| Surface | `Quiet` theme | Expressive theme | Narrow viewport |
 |---|---:|---:|---:|
-| Article width | 42rem | 54rem | fluid |
+| Article width | `42rem` | 54rem | fluid |
 | Corner radius | 0–4px | 16–28px | reduced |
 | Elevation | none | layered shadows | restrained |
 | Navigation | linear | floating surface | wrapped |
