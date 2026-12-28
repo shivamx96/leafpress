@@ -6,6 +6,7 @@ toc: false
 
 ## Unreleased
 
+- Inline code now has the same background and padding in headings and tables as in paragraphs. Code blocks inside lists keep their block styling.
 - Use the keyboard to explore graph connections, open notes and read growth stage descriptions.
 - Highlighted graph connections now follow the accent color in every theme, including when you switch between light and dark mode.
 - Adding or restoring a note in preview now keeps navigation, backlinks, graph data and tied search results in the same order as a clean build.

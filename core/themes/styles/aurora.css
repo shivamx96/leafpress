@@ -415,8 +415,7 @@ html {
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), var(--lp-aurora-shadow-soft);
 }
 
-.lp-content p code,
-.lp-content li code {
+.lp-content code:not(pre code) {
   border: 1px solid var(--lp-border);
   border-radius: 0.45rem;
   background: var(--lp-code-bg);

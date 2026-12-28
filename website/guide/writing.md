@@ -134,6 +134,10 @@ without a zone use UTC. English dates such as `Jan 15, 2026` and
 
 All CommonMark syntax works: headings, bold, italic, lists, links, images, code blocks.
 
+Wrap short names or commands in backticks, as in `` `leafpress build` ``.
+Inline code works in headings, lists and table cells as well as paragraphs.
+For multiple lines, use a fenced code block, even inside a list.
+
 External Markdown text links open in a new tab and show an arrow, even
 when their labels use emphasis or inline code. Image links keep their own
 presentation. If you write an HTML link with custom attributes such as

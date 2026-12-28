@@ -458,8 +458,7 @@ html {
   color: var(--lp-paper-sheet);
 }
 
-.lp-content p code,
-.lp-content li code {
+.lp-content code:not(pre code) {
   border: 1px solid var(--lp-paper-rule);
   border-radius: 0;
   background: var(--lp-paper-wash);
