@@ -16,50 +16,31 @@ toc: false
 ## v1.1.8
 *December 28, 2026*
 
-**Check your published site for notes you meant to exclude.** Earlier versions could overlook `draft` or `publish` when the frontmatter delimiters had trailing spaces or tabs. Leafpress now honors those flags. If you find an unintended note, check its [frontmatter](/guide/writing/#frontmatter), then rebuild and redeploy.
+**Check your published site for notes you meant to exclude.** Earlier versions could miss `draft` or `publish` when a [frontmatter](/guide/writing/#frontmatter) delimiter ended in spaces or tabs. Check the flags, put the opening `---` on the first line, then rebuild and redeploy.
 
-- If blank lines precede frontmatter containing publication flags, Leafpress reports the file and line. Move the opening `---` to the first line.
-- **Check [frontmatter dates](/guide/writing/#obsidian-compatible-aliases) before upgrading.**
-  Invalid non-empty dates and aliases now stop builds and preview, even
-  without `--strict` and in notes excluded from publication. Previously,
-  Leafpress could substitute the file modification time or drop the date.
-  Correct the field named in the error or remove it to use the default.
-  Markdown now accepts minute-precision times such as `2026-01-15 10:30`.
-- Set `readingTime` to a positive whole number of minutes or omit it for automatic calculation. For section listings, use `date`, `title` or `growth` for `sort`. Invalid values stop the build.
-- Canonical and social links work with or without a trailing slash in `site.baseURL`. Page images can use a local path or a full HTTP or HTTPS URL.
-- Everything omits the home page whether you use `index.md` or `_index.md`. Authored section pages now have [link previews, backlinks and a highlighted graph node](/guide/wiki-links/).
-- The graph skips self-links. Disabling wiki-links removes their graph connections and backlinks. You can still hide backlinks alone and keep the graph.
-- Search and excerpts keep words intact across inline formatting and omit footnote numbers and return arrows. Mermaid source stays out of search, excerpts and reading time. Gardens without searchable notes now produce an empty array in `search-index.json`.
-- Adjacent [callouts](/guide/writing/#callouts) keep their own code spans. Wiki-links and tags in titles stay literal. Put them in the body to create links and tags.
-- Standalone [YouTube URLs](/guide/writing/#youtube-embeds) preserve start times. Labeled YouTube links stay links. External Markdown links with formatted labels now open in a new tab and show an arrow.
-- The Copy button now works on plain code blocks and fences with an unrecognized language.
+- Invalid non-empty [dates and date aliases](/guide/writing/#obsidian-compatible-aliases) now stop builds and preview, even in excluded notes and without `--strict`. Fix or remove the value. Times such as `2026-01-15 10:30` now work.
+- Set `readingTime` to a positive whole number of minutes or omit it. Section `sort` accepts `date`, `title` or `growth`.
+- Authored sections now have [link previews](/guide/wiki-links/#link-previews), backlinks and graph highlights. Everything skips the home page whether you use `index.md` or `_index.md`.
+- Search and excerpts keep formatted words intact and omit footnote markers and Mermaid source.
+- Fixed canonical URLs, adjacent callouts, YouTube start times and copying plain code blocks.
 
 ## v1.1.7
 *December 27, 2026*
 
-**Leafpress now protects notes in generated folders and handles more Unicode spellings.** If a build stops because it found a Markdown note in your output directory, move the note to a source folder and rebuild. Files under `static/` are still copied verbatim, including drafts.
-
-- [`leafpress new`](/guide/cli/) refuses to create notes in `static/` or in current or previous output directories. Builds stop before overwriting Markdown outside the output directory’s copied `static/` tree.
-- Builds and live preview skip generated sites when scanning for notes, so old copies of downloads stay out of search and feeds. If a previous output directory contains a possible note, Leafpress warns you and strict builds stop. [Output directory guide](/guide/configuration/).
-- You can initialize, build and preview a garden through a symbolic link or Windows directory junction.
-- Builds and the JSON renderer reject two pages whose URLs differ only in how Unicode characters are encoded. Unique page URLs keep their original spelling.
-- `leafpress new` preserves combining marks in filenames and titles, including words such as `हिन्दी`. [Wiki links](/guide/wiki-links/) recognize equivalent spellings in paths, filenames and titles.
-- Tags retain combining marks. Equivalent spellings of `#café` share a tag page and feed. The unaccented `#cafe` stays separate.
-- Heading links have accessible names. Tab reveals heading links and code Copy buttons. Tab and Shift+Tab stay inside search and graph dialogs. Closing a dialog returns focus to the original control or its menu button.
-- Wide tables in Classic scroll horizontally within the article on narrow screens.
+- Builds stop before overwriting source notes. Move them out of the [output directory](/guide/configuration/#build) and rebuild. Leafpress still copies files in `static/` verbatim, **including drafts**.
+- Builds and preview skip generated sites. `leafpress new` rejects paths in `static/` and current or previous output directories.
+- Gardens now work through symbolic links and Windows directory junctions.
+- Filenames and tags preserve combining marks. Wiki-links and tags recognize equivalent Unicode spellings. Builds reject page URLs that differ only in Unicode normalization.
+- Tab reveals heading links and Copy buttons. Search and graph dialogs keep focus while open. Wide tables in Classic scroll within the article.
 
 ## v1.1.6
 *December 27, 2026*
 
-**Local preview now follows your publishing settings when you change configuration.** Previously, editing the default configuration or switching output directories could leave unmarked notes visible in preview even when the selected configuration required explicit publishing.
-
-- `leafpress serve --config` watches the selected file, including files outside the garden. If a reload fails, the last successful preview stays available.
-- Preview switches to a new `build.outputDir` after a successful rebuild. Changing `build.ignore` also updates which folders preview watches for edits.
-- Preview serves pages and assets under the path in `site.baseURL`, such as `/repo/`, and opens dotted slugs such as `/v1.0/`. [Preview guide](/guide/cli/).
-- `leafpress serve --verbose` shows the source note and missing wiki-link target when you edit a note or delete a linked page.
-- Media embeds stay literal in code examples. Filenames containing spaces, `#`, `?` or `%` now produce correctly escaped media URLs.
-- Images and text wrapped in a Markdown link keep the destination you chose.
-- A folder named `index` gets its own section at `/index/`, separate from the home page. You can also set a frontmatter `slug` for filenames with no URL-safe characters, such as `⭐.md`. [Writing guide](/guide/writing/).
+- [Live preview](/guide/cli/#build-and-serve-flags) now respects [opt-in publishing](/guide/configuration/#opt-in-publishing) after configuration or output directory changes. Previously, notes without `publish: true` could remain visible.
+- Preview watches the selected configuration file and updates which folders it ignores. Failed reloads keep the last working preview.
+- Fixed preview paths for sites hosted under a subdirectory and for slugs containing dots. Use `--verbose` to find broken wiki-links.
+- Media filenames with special characters now work. Embeds stay literal in code examples, and linked images keep their destination.
+- A folder named `index` gets its own section at `/index/`. Use a frontmatter `slug` for filenames such as `⭐.md`.
 
 ## v1.1.5
 *December 27, 2026*
