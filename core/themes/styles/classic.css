@@ -1149,16 +1149,11 @@ html.lp-no-js .lp-nav .lp-nav-tools {
 }
 
 .lp-graph-help {
-  display: none;
   margin: 0;
   padding: 0.4rem 0.75rem;
   color: var(--lp-text);
   font-size: var(--lp-font-sm);
   text-align: center;
-}
-
-.lp-graph-panel-body:has(.lp-graph-node:focus-visible) + .lp-graph-help {
-  display: block;
 }
 
 /* Graph toggle button in nav */

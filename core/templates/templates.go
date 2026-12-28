@@ -854,7 +854,7 @@ const baseTemplate = `<!DOCTYPE html>
   {{if .Site.Graph}}<!-- Graph Overlay -->
   <div class="lp-graph-overlay" id="lp-graph-overlay" aria-hidden="true">
     <div class="lp-graph-backdrop"></div>
-    <div class="lp-graph-panel" role="dialog" aria-modal="true" aria-label="Knowledge Graph" data-current-slug="{{block "currentSlug" .}}{{end}}">
+    <div class="lp-graph-panel" role="dialog" aria-modal="true" aria-label="Knowledge Graph"{{block "graphPage" .}}{{end}}>
       <button class="lp-graph-close" aria-label="Close graph">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -862,7 +862,7 @@ const baseTemplate = `<!DOCTYPE html>
         </svg>
       </button>
       <div class="lp-graph-panel-body" id="lp-graph-panel-body"></div>
-      <p class="lp-graph-help" id="lp-graph-help">Use arrow keys to move. Press Enter or Space to select, then again to open.</p>
+      <p class="lp-graph-help" id="lp-graph-help">Select a node twice to open it. Use arrow keys to move and Enter or Space to select.</p>
     </div>
   </div>{{end}}
 
@@ -1445,7 +1445,8 @@ const baseTemplate = `<!DOCTYPE html>
         var toggleBtn = document.querySelector('.lp-graph-toggle');
         var closeBtn = overlay.querySelector('.lp-graph-close');
         var backdrop = overlay.querySelector('.lp-graph-backdrop');
-        var currentSlug = panel.getAttribute('data-current-slug') || '';
+        // An empty slug is the home note. A missing attribute means no current note.
+        var currentSlug = panel.getAttribute('data-current-slug');
         var graphRequested = false;
 
         function openGraph() {
@@ -2423,7 +2424,7 @@ const baseTemplate = `<!DOCTYPE html>
 
 const pageTemplate = `
 {{define "title"}}{{if eq .Page.Slug ""}}{{.Site.Title}}{{else}}{{.Page.Title}} | {{.Site.Title}}{{end}}{{end}}
-{{define "currentSlug"}}{{.Page.Slug}}{{end}}
+{{define "graphPage"}} data-current-slug="{{.Page.Slug}}"{{end}}
 {{define "seo"}}
   <meta name="description" content="{{.Page.SEODescription}}">
   {{if .Site.BaseURL}}<link rel="canonical" href="{{.Site.BaseURL}}{{.Page.Permalink}}">{{end}}
@@ -2516,7 +2517,7 @@ const pageTemplate = `
 
 const indexTemplate = `
 {{define "title"}}{{.Title}} | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}{{with .Page}}{{.Slug}}{{end}}{{end}}
+{{define "graphPage"}}{{with .Page}} data-current-slug="{{.Slug}}"{{end}}{{end}}
 {{define "feeds"}}{{if .HasSectionFeed}}<link rel="alternate" type="application/rss+xml" title="{{.Title}} | {{.Site.Title}}" href="{{.Site.BasePath}}{{.CurrentPath}}feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="{{if and .Site.Description (eq .CurrentPath "/")}}{{.Site.Description}}{{else}}{{.Title}} - {{.Site.Title}}{{end}}">
@@ -2567,7 +2568,6 @@ const indexTemplate = `
 
 const tagIndexTemplate = `
 {{define "title"}}Tags | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}tags{{end}}
 {{define "seo"}}
   <meta name="description" content="Browse all tags - {{.Site.Title}}">
   {{if .Site.BaseURL}}<link rel="canonical" href="{{.Site.BaseURL}}/tags/">{{end}}
@@ -2599,7 +2599,6 @@ const tagIndexTemplate = `
 
 const tagPageTemplate = `
 {{define "title"}}#{{.Tag}} | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}tags/{{.Tag}}{{end}}
 {{define "feeds"}}{{if .Site.RSS}}<link rel="alternate" type="application/rss+xml" title="#{{.Tag}} | {{.Site.Title}}" href="{{.Site.BasePath}}/tags/{{.Tag}}/feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="Pages tagged with #{{.Tag}} - {{.Site.Title}}">
@@ -2640,7 +2639,6 @@ const tagPageTemplate = `
 
 const notFoundTemplate = `
 {{define "title"}}Page Not Found | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}{{end}}
 {{define "seo"}}
   <meta name="robots" content="noindex">
 {{end}}

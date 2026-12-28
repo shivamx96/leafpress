@@ -58,10 +58,13 @@ test("graph nodes share a tab stop and support selection and navigation", async 
   const nodes = page.getByRole("toolbar", { name: "Graph nodes" }).getByRole("button");
   const first = nodes.first();
   const last = nodes.last();
+  const graph = page.locator(".lp-graph-panel-body");
+  const height = await graph.evaluate(el => el.clientHeight);
   await page.keyboard.press("Tab");
   await expect(first).toBeFocused();
   await expect(first).toHaveAccessibleName("one");
   await expect(page.locator(".lp-graph-help")).toBeVisible();
+  expect(await graph.evaluate(el => el.clientHeight)).toBe(height);
   await expect(page.locator(".lp-graph-link").first()).toHaveCSS("stroke-width", "2.5px");
 
   await page.keyboard.press("Space");
@@ -87,6 +90,18 @@ test("graph nodes share a tab stop and support selection and navigation", async 
   await page.route("**/four/", route => route.fulfill({ body: "Fourth note" }));
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/\/four\/$/);
+});
+
+test("only the authored home page marks the home node as current", async ({ page }) => {
+  for (const path of ["/", "/404.html", "/journal/", "/tags/"]) {
+    await page.goto("/classic-base-base" + path);
+    await page.locator(".lp-graph-toggle").click();
+    await expect(page.locator(".lp-graph-node").first()).toBeVisible();
+    const current = path === "/" ? 1 : 0;
+    await expect(page.locator(".lp-graph-node--current")).toHaveCount(current);
+    await expect(page.locator('.lp-graph-node[aria-current="page"]')).toHaveCount(current);
+    await expect(page.locator('.lp-graph-node[tabindex="0"]')).toHaveCount(1);
+  }
 });
 
 test("reopening during graph loading keeps one set of node controls", async ({ page }) => {
