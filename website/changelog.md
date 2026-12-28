@@ -4,6 +4,10 @@ date: 2026-01-06
 toc: false
 ---
 
+## Unreleased
+
+- Live preview now refreshes automatic navigation on the tag index and every tag page when you rename a section or add, rename or remove a top-level note.
+
 ## v1.1.8
 *December 28, 2026*
 

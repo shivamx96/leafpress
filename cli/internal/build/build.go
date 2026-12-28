@@ -979,7 +979,6 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 		return nil, fmt.Errorf("invalid output routes after changing %s: %w", relPath, err)
 	}
 	oldBacklinks := backlinkSources(b.pages)
-	oldNav := slices.Clone(b.siteData.Nav)
 
 	// Update the pages cache with the new/changed page
 	if oldPage != nil {
@@ -1006,11 +1005,10 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 	b.pagesByPath[relPath] = changedPage
 	b.pagesBySlug[changedPage.Slug] = changedPage
 	b.pagesBySection = buildSectionIndex(b.pages)
-	b.siteData.Nav = sitegen.BuildNavigation(b.pages, b.cfg.Navigation)
+	navChanged := b.refreshNavigation()
 
 	// Determine what needs rebuilding
 	pagesToRebuild := make(map[string]*content.Page)
-	tagsToRebuild := make(map[string]bool)
 	sectionsToRebuild := make(map[string]bool)
 
 	pagesToRebuild[changedPage.SourcePath] = changedPage
@@ -1019,22 +1017,8 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 	sectionSlug := listingSection(changedPage)
 	addSectionAncestors(sectionsToRebuild, sectionSlug)
 
-	// If old page existed, check what changed
 	if oldPage != nil {
 		addSectionAncestors(sectionsToRebuild, listingSection(oldPage))
-		// Tag listings contain page metadata, so rebuild every listing the old
-		// or new page belongs to even when its tag membership is unchanged.
-		for _, t := range oldPage.Tags {
-			tagsToRebuild[content.TagKey(t)] = true
-		}
-		for _, t := range changedPage.Tags {
-			tagsToRebuild[content.TagKey(t)] = true
-		}
-	} else {
-		// All tags are new
-		for _, t := range changedPage.Tags {
-			tagsToRebuild[content.TagKey(t)] = true
-		}
 	}
 
 	// Update the cached resolver with current pages
@@ -1063,10 +1047,10 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 	// any source resolve. Automatic navigation is also embedded in every page.
 	// These relatively uncommon changes therefore invalidate all page HTML.
 	resolverChanged := oldPage == nil || oldPage.Title != changedPage.Title || oldPage.Slug != changedPage.Slug
-	if resolverChanged || !slices.Equal(oldNav, b.siteData.Nav) {
+	if resolverChanged || navChanged {
 		addAllPages(pagesToRebuild, b.pages)
 	}
-	if !slices.Equal(oldNav, b.siteData.Nav) {
+	if navChanged {
 		for section := range b.pagesBySection {
 			sectionsToRebuild[section] = true
 		}
@@ -1108,7 +1092,7 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 		b.logTiming("auto-index", time.Since(t0))
 	}
 
-	// Rebuild affected tag pages
+	tagsToRebuild := b.affectedTags(navChanged, oldPage, changedPage)
 	if len(tagsToRebuild) > 0 {
 		t0 = time.Now()
 		if err := b.rebuildTagPages(tagsToRebuild, b.pages); err != nil {
@@ -1156,7 +1140,7 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 	}
 	b.pages = newPages
 	b.pagesBySection = buildSectionIndex(b.pages)
-	b.siteData.Nav = sitegen.BuildNavigation(b.pages, b.cfg.Navigation)
+	navChanged := b.refreshNavigation()
 
 	// Update resolver and rebuild backlinks
 	b.linkResolver = content.NewLinkResolver(b.pages)
@@ -1178,11 +1162,7 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 		stats.PagesRebuilt++
 	}
 
-	// Rebuild tag pages that contained this page
-	tagsToRebuild := make(map[string]bool)
-	for _, t := range oldPage.Tags {
-		tagsToRebuild[content.TagKey(t)] = true
-	}
+	tagsToRebuild := b.affectedTags(navChanged, oldPage)
 	if len(tagsToRebuild) > 0 {
 		if err := b.rebuildTagPages(tagsToRebuild, b.pages); err != nil {
 			return nil, err
@@ -1209,6 +1189,35 @@ func (b *Builder) handleDeletedFile(relPath string) (*IncrementalStats, error) {
 	}
 
 	return stats, nil
+}
+
+func (b *Builder) refreshNavigation() bool {
+	nav := sitegen.BuildNavigation(b.pages, b.cfg.Navigation)
+	changed := !slices.Equal(b.siteData.Nav, nav)
+	b.siteData.Nav = nav
+	return changed
+}
+
+func (b *Builder) affectedTags(navChanged bool, pages ...*content.Page) map[string]bool {
+	tags := make(map[string]bool)
+	// Every existing tag page embeds the navigation. Rebuilding any tag
+	// also refreshes the tag index.
+	if navChanged {
+		for tag := range b.pagesByTag {
+			tags[tag] = true
+		}
+	}
+	// Include both old and new memberships for metadata edits, newly
+	// introduced tags and listings that need to be removed.
+	for _, page := range pages {
+		if page == nil {
+			continue
+		}
+		for _, tag := range page.Tags {
+			tags[content.TagKey(tag)] = true
+		}
+	}
+	return tags
 }
 
 func addSectionAncestors(sections map[string]bool, section string) {
