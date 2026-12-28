@@ -827,3 +827,65 @@ func TestIncrementalHeadingLinkTracksRenamesAndRepairs(t *testing.T) {
 	edit("What's new", 0)
 	check()
 }
+
+func TestIncrementalRestoresScanOrder(t *testing.T) {
+	newTestProject(t)
+	if err := os.Mkdir("books", 0755); err != nil {
+		t.Fatal(err)
+	}
+	// WalkDir visits books/a.md before books-extra.md. Sorting whole paths
+	// or published slugs instead of path components would reverse them.
+	const note = "---\ndate: 2026-01-01\n---\nShared search term. [[note]]"
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(name, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"a.md", "books/a.md", "books/z.md", "books-extra.md", "z.md"} {
+		write(name, note)
+	}
+	b := New(config.Default(), Options{Offline: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("_site", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	want := make(map[string]string)
+	for _, name := range []string{"search-index.json", "graph.json", "note/index.html", "books/index.html", "404.html"} {
+		want[name] = read(name)
+	}
+	rebuild := func(name string, change ChangeType) {
+		t.Helper()
+		stats, err := b.RebuildIncremental(name, change)
+		if err != nil || stats.FullRebuild {
+			t.Fatalf("rebuilding %s: %+v, %v", name, stats, err)
+		}
+	}
+	for _, name := range []string{"a.md", "books/a.md", "books/z.md"} {
+		if err := os.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+		rebuild(name, ChangeDelete)
+		write(name, note)
+		rebuild(name, ChangeCreate)
+		for path, original := range want {
+			if read(path) != original {
+				t.Errorf("%s differs from full build after recreating %s", path, name)
+			}
+		}
+	}
+	write("a.md", "---\ndraft: true\n---\n")
+	rebuild("a.md", ChangeModify)
+	write("a.md", note)
+	rebuild("a.md", ChangeModify)
+	if read("search-index.json") != want["search-index.json"] {
+		t.Error("restoring a draft moved it in the search index")
+	}
+}
