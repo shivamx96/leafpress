@@ -1818,6 +1818,10 @@ func (b *Builder) reconcileContentOptionalBuiltins(pages []*content.Page) error 
 }
 
 func (b *Builder) refreshIncrementalContentArtifacts() error {
+	// Missing URLs share the same navigation as the rest of the site.
+	if err := b.generate404(b.siteData); err != nil {
+		return err
+	}
 	if err := b.generateEverything(b.pages, b.siteData); err != nil {
 		return err
 	}
