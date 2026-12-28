@@ -37,6 +37,31 @@ Inside a Markdown table, escape each pipe in a wiki-link so it stays inside its 
 
 These links resolve normally and participate in backlinks and the graph.
 
+### Heading Links
+
+Add a hash and the heading text to jump to a specific part of a note.
+Leave out the page name to jump within the current note.
+
+```markdown
+[[installation#Quick Start]]
+[[installation#Quick Start|Start here]]
+[[#Troubleshooting]]
+[[notes/travel#日本語]]
+```
+
+You can also use the heading ID from its permalink. For example, if a note
+has two headings called "Setup", `[[note#Setup]]` points to the first one
+and `[[note#setup-1]]` points to the second. Heading links work with the
+table of contents hidden. A page whose full name includes a hash, such as
+`[[C#]]`, still takes precedence. Use `[[C##Intro]]` to link to its Intro
+heading. Use a single heading name or ID, even for nested headings.
+For `## What's new`, both `[[note#What's new]]` and `[[note#whats-new]]`
+work.
+
+Cross-page links preview the destination note and count once per page in
+backlinks and the graph. Same-page jumps create no backlink or graph edge.
+A missing heading produces a broken-link warning and fails a strict build.
+
 ### Case Insensitive
 
 Links are case-insensitive:
@@ -50,7 +75,9 @@ so `[[cafe]]` and `[[café]]` can refer to different pages.
 
 ### Ambiguous Links
 
-If multiple pages match (e.g., `note.md` and `folder/note.md`), leafpress warns during build but links to the first match. Use the full path to be explicit: `[[folder/note]]`.
+An exact slug wins. If `[[note]]` matches both `clients/note.md` and
+`projects/note.md` by filename, leafpress warns and uses the first slug
+alphabetically. Use the full path to choose a page, as in `[[projects/note]]`.
 
 ## Backlinks
 

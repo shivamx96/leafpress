@@ -169,6 +169,14 @@ always mean strikethrough. Both renderers accept `x^2^` for superscript
 and `==text==` for highlighting.
 The JSON renderer still escapes author-supplied HTML.
 
+With `features.wikilinks` enabled, `[[note#Heading|label]]` and `[[#Heading]]`
+resolve against rendered heading text or IDs, including when the TOC is
+hidden. Exact page names containing a hash take precedence. Cross-page links
+include the site base path and an escaped fragment. Previews, backlinks and
+graph edges use the page URL without the fragment. Same-page jumps create
+no edge or backlink. Missing headings follow the usual broken-link behavior
+and produce a warning and plain display text in the JSON renderer.
+
 `search-index.json` is emitted regardless of the
 `search` toggle (it also powers hover link previews); `search` only controls
 the search UI.

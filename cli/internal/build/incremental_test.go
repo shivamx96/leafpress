@@ -738,3 +738,53 @@ func TestSubscriptInFullAndIncrementalBuilds(t *testing.T) {
 	assertFileContains(t, "_site/note/index.html", "CO<sub>2</sub>", `name="description" content="CO2"`)
 	assertFileContains(t, "_site/search-index.json", "CO2")
 }
+
+func TestIncrementalHeadingLinkTracksRenamesAndRepairs(t *testing.T) {
+	newTestProject(t)
+	if err := os.WriteFile("note.md", []byte("## Local\n\n[[#Local|here]] and [[target#What's new|go]]"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	writeTarget := func(heading string) {
+		t.Helper()
+		if err := os.WriteFile("target.md", []byte("---\ntitle: Target\n---\n## "+heading), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTarget("What's new")
+	cfg := config.Default()
+	cfg.Features.Graph = true
+	cfg.Site.BaseURL = "https://example.org/garden/"
+	b := New(cfg, Options{Offline: true})
+	if _, err := b.Build(); err != nil {
+		t.Fatal(err)
+	}
+	const source = "_site/note/index.html"
+	const target = "_site/target/index.html"
+	const graph = "_site/graph.json"
+	check := func() {
+		t.Helper()
+		assertFileContains(t, source, `href="#local">here</a>`, `href="/garden/target/#whats-new">go</a>`)
+		assertFileNotContains(t, source, `class="lp-backlink"`, `class="lp-broken-link"`)
+		assertFileContains(t, target, `class="lp-backlink" href="/garden/note/"`)
+		assertFileContains(t, graph, `"target": "target"`)
+		assertFileNotContains(t, graph, `"target": "note"`)
+	}
+	check()
+	edit := func(heading string, warnings int) {
+		t.Helper()
+		writeTarget(heading)
+		stats, err := b.RebuildIncremental("target.md", ChangeModify)
+		if err != nil || stats.WarningCount != warnings {
+			t.Fatalf("edit heading to %q = %+v, %v, want %d warnings", heading, stats, err, warnings)
+		}
+	}
+	edit("Renamed", 1)
+	assertFileContains(t, source, `<span class="lp-broken-link">go</span>`)
+	assertFileNotContains(t, target, `class="lp-backlink"`)
+	assertFileNotContains(t, graph, `"target": "target"`)
+	if _, err := New(cfg, Options{Strict: true, Offline: true}).Build(); err == nil || !strings.Contains(err.Error(), "strict build failed with 1 warning") {
+		t.Fatalf("strict build with a missing heading = %v", err)
+	}
+	edit("What's new", 0)
+	check()
+}

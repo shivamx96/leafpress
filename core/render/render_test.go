@@ -2135,8 +2135,8 @@ func TestBridgeWikiLinkRetainsPublishedSpelling(t *testing.T) {
 
 func TestDisabledWikiLinksHaveNoRelationships(t *testing.T) {
 	out := runJSON(t, `{"config":{"features":{"wikilinks":false,"backlinks":true,"graph":true}},
- "content":{"pages":[{"slug":"a","markdown":"[[b]]"},{"slug":"b","markdown":"Target"}]}}`)
-	if !strings.Contains(pageHTML(t, out, "a"), "[[b]]") || strings.Contains(pageHTML(t, out, "b"), `class="lp-backlink"`) || strings.Contains(artifact(t, out, "graph.json").Content, `"source"`) {
+ "content":{"pages":[{"slug":"a","markdown":"[[b]] [[b#Heading]] [[#Local]]"},{"slug":"b","markdown":"Target"}]}}`)
+	if !strings.Contains(pageHTML(t, out, "a"), "[[b]] [[b#Heading]] [[#Local]]") || strings.Contains(pageHTML(t, out, "b"), `class="lp-backlink"`) || strings.Contains(artifact(t, out, "graph.json").Content, `"source"`) {
 		t.Fatal("literal wiki-links must not contribute edges or backlinks")
 	}
 }
@@ -2236,5 +2236,87 @@ func TestHighlightInBridge(t *testing.T) {
 	}
 	if !strings.Contains(artifact(t, out, "search-index.json").Content, "Keep this. Heading") {
 		t.Error("highlight delimiters leaked into search")
+	}
+}
+
+func TestHeadingWikiLinksUseRenderedIDs(t *testing.T) {
+	for _, toc := range []string{"true", "false"} {
+		t.Run("toc="+toc, func(t *testing.T) {
+			out := runJSON(t, `{
+  "config":{"site":{"baseURL":"https://example.org/garden/"},"features":{"subscript":true,"toc":`+toc+`}},
+  "content":{"pages":[
+    {"slug":"src","title":"Source","markdown":"## This Section\n\n[[#This Section|here]] [[My note#DETAILS|see & read]] [[note#details-1]] [[note#A & B]] [[note#日本語]] [[note#H2O]] [[notes#Table]] [[C#]]"},
+    {"slug":"note","title":"My note","markdown":"## Details\n\n## Details\n\n## A & B\n\n## 日本語\n\n## H~2~O\n\n[[src#This Section]]"},
+    {"slug":"notes","isIndex":true,"title":"Suite","markdown":"## Table"},
+    {"slug":"sharp","title":"C#","markdown":"Text"}
+  ]}}`)
+			src := pageHTML(t, out, "src")
+			for _, want := range []string{
+				`href="#this-section">here</a>`, `href="/garden/note/#details">see &amp; read</a>`,
+				`href="/garden/note/#details-1"`, `href="/garden/note/#a-b"`,
+				`href="/garden/note/#%E6%97%A5%E6%9C%AC%E8%AA%9E"`, `href="/garden/note/#h2o"`,
+				`href="/garden/notes/#table"`, `href="/garden/sharp/">C#</a>`,
+			} {
+				if !strings.Contains(src, want) {
+					t.Errorf("source missing %s (warnings %v)", want, out.Warnings)
+				}
+			}
+			note := pageHTML(t, out, "note")
+			for _, want := range []string{`id="details-1"`, `id="日本語"`, `id="a-b"`, `id="h2o"`, `href="/garden/src/#this-section"`} {
+				if !strings.Contains(note, want) {
+					t.Errorf("destination missing %s", want)
+				}
+			}
+			if strings.Count(note, `class="lp-backlink" href="/garden/src/"`) != 1 {
+				t.Error("expected one backlink to source")
+			}
+			graph := artifact(t, out, "graph.json").Content
+			if strings.Count(graph, `"source": "src"`) != 3 || strings.Count(graph, `"target": "note"`) != 1 {
+				t.Errorf("expected one graph edge per destination and no self-edge: %s", graph)
+			}
+		})
+	}
+}
+
+func TestMissingHeadingWikiLinks(t *testing.T) {
+	out := runJSON(t, `{"content":{"pages":[
+	  {"slug":"src","markdown":"[[note#Missing|see <this>]] [[#Absent]] [[missing#Details]]"},
+	  {"slug":"note","markdown":"## Details\n\n<h2 id=\"missing\">Missing</h2>"}
+	]}}`)
+	src := pageHTML(t, out, "src")
+	if !strings.Contains(src, "see &lt;this&gt; #Absent missing#Details") || strings.Contains(src, `class="lp-wikilink"`) {
+		t.Error("expected escaped plain text for missing destinations")
+	}
+	for _, target := range []string{"note#Missing", "#Absent", "missing#Details"} {
+		if !strings.Contains(strings.Join(out.Warnings, "\n"), "broken link: [["+target+"]]") {
+			t.Errorf("missing warning for %s in %v", target, out.Warnings)
+		}
+	}
+	if strings.Contains(artifact(t, out, "graph.json").Content, `"source": "src"`) || strings.Contains(pageHTML(t, out, "note"), `class="lp-backlink"`) {
+		t.Error("broken heading created a relationship")
+	}
+}
+
+func TestHeadingWikiLinksMatchAuthorText(t *testing.T) {
+	const md = "## What's new\n\n## What's new\n\n## The \"big\" one\n\n## Pros -- cons\n\n## Wait...\n\n## Say <<hi>> now\n\n## [Site link](https://example.org)\n\n## a^2^\n\n## **Bold** x\n\n## Code `x`\n\n## Intro"
+	links := []string{"What's new", "whats-new-1", "The \"big\" one", "Pros -- cons", "Wait...", "Say <<hi>> now", "Site link", "a^2^", "**Bold** x", "Code `x`"}
+	src := "[[C##Intro|intro]]"
+	for _, label := range links {
+		src += " [[n#" + label + "]]"
+	}
+	source, _ := json.Marshal(src)
+	target, _ := json.Marshal(md + "\n\n[[#What's new|top]]")
+	out := runJSON(t, `{"content":{"pages":[{"slug":"n","title":"C#","markdown":`+string(target)+`},{"slug":"src","markdown":`+string(source)+`}]}}`)
+	doc := pageHTML(t, out, "src")
+	if strings.Count(doc, `class="lp-wikilink"`) != len(links)+1 {
+		t.Errorf("expected every source link to resolve, got warnings %v", out.Warnings)
+	}
+	for _, want := range []string{`href="/n/#intro">intro`, `href="/n/#whats-new"`, `href="/n/#whats-new-1"`, `href="/n/#site-link"`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("source missing %s", want)
+		}
+	}
+	if !strings.Contains(pageHTML(t, out, "n"), `href="#whats-new">top`) {
+		t.Error("same-page link should resolve to the first occurrence")
 	}
 }

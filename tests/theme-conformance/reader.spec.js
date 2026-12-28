@@ -143,3 +143,21 @@ test("authored sections have previews, backlinks and a current graph node", asyn
   await expect(page.locator(".lp-graph-node--current")).toHaveCount(1);
   await expect(page.locator(".lp-graph-panel")).toHaveAttribute("data-current-slug", "notes");
 });
+
+test("heading wiki-links navigate locally and preview the destination page", async ({ page }) => {
+  const base = "/classic-base-base";
+  await page.goto(base + "/notes/connections/");
+  const local = page.locator(".lp-wikilink", { hasText: "jump to backlinks" });
+  await expect(local).toHaveAttribute("href", "#links-backlinks");
+  await local.click();
+  await expect(page).toHaveURL(/\/notes\/connections\/#links-backlinks$/);
+  await expect(page.locator("#links-backlinks")).toBeInViewport();
+
+  const cross = page.locator(".lp-wikilink", { hasText: "the task list" });
+  await expect(cross).toHaveAttribute("href", base + "/notes/components/#lists-and-tasks");
+  await cross.hover();
+  await expect(page.locator(".lp-link-preview-title")).toHaveText("Component Gallery");
+  await cross.click();
+  await expect(page).toHaveURL(/\/notes\/components\/#lists-and-tasks$/);
+  await expect(page.locator("#lists-and-tasks")).toBeInViewport();
+});
