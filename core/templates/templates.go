@@ -522,7 +522,7 @@ func PrepareHeadings(htmlContent string, showTOC bool) (string, []TOCItem) {
 	// Preserve IDs outside the headings we rewrite (including h1 and h4–h6).
 	// Each entry also tracks the next suffix to try for that base.
 	nextSuffix := map[string]int{
-		"lp-nav-tools": 1, "lp-graph-overlay": 1, "lp-graph-panel-body": 1,
+		"lp-nav-tools": 1, "lp-graph-overlay": 1, "lp-graph-panel-body": 1, "lp-graph-help": 1,
 		"lp-search-overlay": 1, "lp-search-input": 1, "lp-search-results": 1,
 	}
 	legacy := make(map[string]bool)
@@ -854,7 +854,7 @@ const baseTemplate = `<!DOCTYPE html>
   {{if .Site.Graph}}<!-- Graph Overlay -->
   <div class="lp-graph-overlay" id="lp-graph-overlay" aria-hidden="true">
     <div class="lp-graph-backdrop"></div>
-    <div class="lp-graph-panel" role="dialog" aria-modal="true" aria-label="Knowledge Graph" data-current-slug="{{block "currentSlug" .}}{{end}}">
+    <div class="lp-graph-panel" role="dialog" aria-modal="true" aria-label="Knowledge Graph"{{block "graphPage" .}}{{end}}>
       <button class="lp-graph-close" aria-label="Close graph">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -862,6 +862,7 @@ const baseTemplate = `<!DOCTYPE html>
         </svg>
       </button>
       <div class="lp-graph-panel-body" id="lp-graph-panel-body"></div>
+      <p class="lp-graph-help" id="lp-graph-help">Select a node twice to open it. Use arrow keys to move and Enter or Space to select.</p>
     </div>
   </div>{{end}}
 
@@ -1444,25 +1445,19 @@ const baseTemplate = `<!DOCTYPE html>
         var toggleBtn = document.querySelector('.lp-graph-toggle');
         var closeBtn = overlay.querySelector('.lp-graph-close');
         var backdrop = overlay.querySelector('.lp-graph-backdrop');
-        var currentSlug = panel.getAttribute('data-current-slug') || '';
-        var graphData = null;
-        var graphRendered = false;
+        // An empty slug is the home note. A missing attribute means no current note.
+        var currentSlug = panel.getAttribute('data-current-slug');
+        var graphRequested = false;
 
         function openGraph() {
           if (!openDialog(overlay, 'lp-graph-overlay--open', closeBtn, toggleBtn)) return;
 
-          if (!graphRendered && graphData) {
-            renderGraph(graphData);
-            graphRendered = true;
-          } else if (!graphData) {
-            fetch(LP_BASE_PATH + '/graph.json')
-              .then(function(r) { return r.json(); })
-              .then(function(data) {
-                graphData = data;
-                renderGraph(data);
-                graphRendered = true;
-              });
-          }
+          // Reopening during a slow fetch must not create a second set of controls.
+          if (graphRequested) return;
+          graphRequested = true;
+          fetch(LP_BASE_PATH + '/graph.json')
+            .then(function(r) { return r.json(); })
+            .then(renderGraph, function() { graphRequested = false; });
         }
 
         toggleBtn.addEventListener('click', openGraph);
@@ -1613,9 +1608,13 @@ const baseTemplate = `<!DOCTYPE html>
           svg.appendChild(linkGroup);
 
           var nodeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          nodeGroup.setAttribute('role', 'toolbar');
+          nodeGroup.setAttribute('aria-label', 'Graph nodes');
+          nodeGroup.setAttribute('aria-describedby', 'lp-graph-help');
           svg.appendChild(nodeGroup);
 
           var labelGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          labelGroup.setAttribute('aria-hidden', 'true');
           svg.appendChild(labelGroup);
 
           var accentColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-accent').trim();
@@ -1627,7 +1626,33 @@ const baseTemplate = `<!DOCTYPE html>
             link.element = line;
           });
 
+          // Keep one node in the dialog's tab order, even for large graphs.
+          var tabStop = nodeMap.get(currentSlug) || nodes[0];
+          var focusedNode = null;
           var selectedNode = null;
+
+          function setTabStop(node) {
+            if (tabStop === node) return;
+            tabStop.element.setAttribute('tabindex', '-1');
+            tabStop = node;
+            node.element.setAttribute('tabindex', '0');
+          }
+
+          function selectNode(node) {
+            if (selectedNode) selectedNode.element.setAttribute('aria-pressed', 'false');
+            selectedNode = node;
+            if (node) node.element.setAttribute('aria-pressed', 'true');
+            highlightConnections(node || focusedNode);
+          }
+
+          function activateNode(node) {
+            if (selectedNode === node) {
+              window.location.href = node.url || '/';
+              return;
+            }
+            setTabStop(node);
+            selectNode(node);
+          }
 
           // Node opacity based on link density (degree)
           function getNodeOpacity(degree) {
@@ -1635,9 +1660,13 @@ const baseTemplate = `<!DOCTYPE html>
             return 0.15 + (degree / maxDegree) * 0.85;
           }
 
-          nodes.forEach(function(node) {
+          nodes.forEach(function(node, index) {
             var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             circle.setAttribute('class', 'lp-graph-node');
+            circle.setAttribute('role', 'button');
+            circle.setAttribute('aria-label', node.title || 'Home');
+            circle.setAttribute('aria-pressed', 'false');
+            circle.setAttribute('tabindex', node === tabStop ? '0' : '-1');
             circle.setAttribute('r', '6');
             circle.setAttribute('fill', accentColor);
             circle.setAttribute('fill-opacity', getNodeOpacity(node.degree));
@@ -1648,32 +1677,41 @@ const baseTemplate = `<!DOCTYPE html>
             // Mark current page node
             if (node.id === currentSlug) {
               circle.classList.add('lp-graph-node--current');
+              circle.setAttribute('aria-current', 'page');
             }
 
-            // Hover for preview highlight
             circle.addEventListener('mouseenter', function() {
-              if (!selectedNode) {
-                highlightConnections(node);
-              }
+              if (!selectedNode) highlightConnections(node);
             });
-
             circle.addEventListener('mouseleave', function() {
-              if (!selectedNode) {
-                highlightConnections(null);
-              }
+              if (!selectedNode) highlightConnections(focusedNode);
             });
-
-            // Click to lock selection, second click to navigate
-            circle.addEventListener('click', function(e) {
-              e.preventDefault();
-              if (selectedNode === node) {
-                // Second click - navigate
-                window.location.href = node.url || '/';
-              } else {
-                // First click - lock highlight
-                selectedNode = node;
-                highlightConnections(node);
+            circle.addEventListener('focus', function() {
+              focusedNode = node;
+              setTabStop(node);
+              if (selectedNode !== node) selectNode(null);
+            });
+            circle.addEventListener('blur', function() {
+              focusedNode = null;
+              if (!selectedNode) highlightConnections(null);
+            });
+            circle.addEventListener('click', function() { activateNode(node); });
+            circle.addEventListener('keydown', function(event) {
+              if (event.altKey || event.ctrlKey || event.metaKey) return;
+              var next;
+              switch (event.key) {
+                case 'ArrowRight': case 'ArrowDown': next = (index + 1) % nodes.length; break;
+                case 'ArrowLeft': case 'ArrowUp': next = (index + nodes.length - 1) % nodes.length; break;
+                case 'Home': next = 0; break;
+                case 'End': next = nodes.length - 1; break;
+                case 'Enter': case ' ':
+                  event.preventDefault();
+                  if (!event.repeat) activateNode(node);
+                  return;
+                default: return;
               }
+              event.preventDefault();
+              nodes[next].element.focus();
             });
 
             nodeGroup.appendChild(circle);
@@ -1724,10 +1762,7 @@ const baseTemplate = `<!DOCTYPE html>
 
           // Click on empty space clears selection
           svg.addEventListener('click', function(e) {
-            if (e.target === svg) {
-              selectedNode = null;
-              highlightConnections(null);
-            }
+            if (e.target === svg) selectNode(null);
           });
 
           function highlightConnections(selected) {
@@ -2389,7 +2424,7 @@ const baseTemplate = `<!DOCTYPE html>
 
 const pageTemplate = `
 {{define "title"}}{{if eq .Page.Slug ""}}{{.Site.Title}}{{else}}{{.Page.Title}} | {{.Site.Title}}{{end}}{{end}}
-{{define "currentSlug"}}{{.Page.Slug}}{{end}}
+{{define "graphPage"}} data-current-slug="{{.Page.Slug}}"{{end}}
 {{define "seo"}}
   <meta name="description" content="{{.Page.SEODescription}}">
   {{if .Site.BaseURL}}<link rel="canonical" href="{{.Site.BaseURL}}{{.Page.Permalink}}">{{end}}
@@ -2428,7 +2463,7 @@ const pageTemplate = `
       <div class="lp-header-details">
         <div class="lp-meta">
           {{if .Page.Growth}}
-          <span class="lp-growth lp-growth--{{.Page.Growth}}" data-growth="{{.Page.Growth}}">{{growthEmoji .Page.Growth}}</span>
+          <span class="lp-growth lp-growth--{{.Page.Growth}}" data-growth="{{.Page.Growth}}" role="img" tabindex="0" aria-label="{{growthDescription .Page.Growth}}">{{growthEmoji .Page.Growth}}</span>
           {{end}}
           {{if .Page.ReadingTime}}
           <span class="lp-reading-time">{{.Page.ReadingTimeDisplay}}</span>
@@ -2482,7 +2517,7 @@ const pageTemplate = `
 
 const indexTemplate = `
 {{define "title"}}{{.Title}} | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}{{with .Page}}{{.Slug}}{{end}}{{end}}
+{{define "graphPage"}}{{with .Page}} data-current-slug="{{.Slug}}"{{end}}{{end}}
 {{define "feeds"}}{{if .HasSectionFeed}}<link rel="alternate" type="application/rss+xml" title="{{.Title}} | {{.Site.Title}}" href="{{.Site.BasePath}}{{.CurrentPath}}feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="{{if and .Site.Description (eq .CurrentPath "/")}}{{.Site.Description}}{{else}}{{.Title}} - {{.Site.Title}}{{end}}">
@@ -2515,7 +2550,7 @@ const indexTemplate = `
     <li class="lp-index-item">
       <a class="lp-index-link" href="{{$.Site.BasePath}}{{.Permalink}}">
         {{if .Growth}}
-        <span class="lp-index-growth lp-index-growth--{{.Growth}}">{{growthEmoji .Growth}}</span>
+        <span class="lp-index-growth lp-index-growth--{{.Growth}}" role="img" aria-label="{{growthDescription .Growth}}">{{growthEmoji .Growth}}</span>
         {{end}}
         <span class="lp-index-title">{{.Title}}</span>
       </a>
@@ -2533,7 +2568,6 @@ const indexTemplate = `
 
 const tagIndexTemplate = `
 {{define "title"}}Tags | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}tags{{end}}
 {{define "seo"}}
   <meta name="description" content="Browse all tags - {{.Site.Title}}">
   {{if .Site.BaseURL}}<link rel="canonical" href="{{.Site.BaseURL}}/tags/">{{end}}
@@ -2565,7 +2599,6 @@ const tagIndexTemplate = `
 
 const tagPageTemplate = `
 {{define "title"}}#{{.Tag}} | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}tags/{{.Tag}}{{end}}
 {{define "feeds"}}{{if .Site.RSS}}<link rel="alternate" type="application/rss+xml" title="#{{.Tag}} | {{.Site.Title}}" href="{{.Site.BasePath}}/tags/{{.Tag}}/feed.xml">{{end}}{{end}}
 {{define "seo"}}
   <meta name="description" content="Pages tagged with #{{.Tag}} - {{.Site.Title}}">
@@ -2590,7 +2623,7 @@ const tagPageTemplate = `
     <li class="lp-index-item">
       <a class="lp-index-link" href="{{$.Site.BasePath}}{{.Permalink}}">
         {{if .Growth}}
-        <span class="lp-index-growth lp-index-growth--{{.Growth}}">{{growthEmoji .Growth}}</span>
+        <span class="lp-index-growth lp-index-growth--{{.Growth}}" role="img" aria-label="{{growthDescription .Growth}}">{{growthEmoji .Growth}}</span>
         {{end}}
         <span class="lp-index-title">{{.Title}}</span>
       </a>
@@ -2606,7 +2639,6 @@ const tagPageTemplate = `
 
 const notFoundTemplate = `
 {{define "title"}}Page Not Found | {{.Site.Title}}{{end}}
-{{define "currentSlug"}}{{end}}
 {{define "seo"}}
   <meta name="robots" content="noindex">
 {{end}}

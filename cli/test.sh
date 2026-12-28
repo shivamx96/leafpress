@@ -2797,8 +2797,8 @@ fi
 cd "$ORIGDIR"
 rm -rf "$TESTDIR"
 
-# Test 110: Growth emoji has tooltip on hover
-test_case "Growth emoji has tooltip on hover"
+# Test 110: Growth emoji has a description on hover and focus
+test_case "Growth emoji has a description on hover and focus"
 TESTDIR=$(mktemp -d)
 cd "$TESTDIR"
 "$LEAFPRESS" init > /dev/null 2>&1
@@ -2810,9 +2810,11 @@ growth: seedling
 Content
 EOF
 "$LEAFPRESS" build > /dev/null 2>&1
-# Check for CSS tooltip (no title attribute, uses ::after)
-if grep -q 'lp-growth--seedling' _site/page/index.html && \
-   grep -q 'lp-growth--seedling::after' _site/style.css; then
+# The tooltip and the accessible name share the same description.
+if grep -q 'lp-growth--seedling.*aria-label="Seedling: Early idea, still developing"' _site/page/index.html && \
+   grep -q 'lp-growth:hover::after' _site/style.css && \
+   grep -q 'lp-growth:focus::after' _site/style.css && \
+   grep -q 'attr(aria-label)' _site/style.css; then
     pass
 else
     fail "Growth emoji tooltip not present"

@@ -1470,6 +1470,7 @@ func TestPageFrontmatterConfigMatchesNativeRendering(t *testing.T) {
 		`content="A custom description"`,
 		`content="/images/card.png"`,
 		`lp-growth--evergreen`,
+		`role="img" tabindex="0" aria-label="Evergreen: Fully grown and refined"`,
 		`7 min read`,
 	} {
 		if !strings.Contains(html, want) {

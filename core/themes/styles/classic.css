@@ -584,18 +584,28 @@ html.lp-no-js .lp-nav .lp-nav-tools {
   position: relative;
 }
 
-.lp-growth::after {
+.lp-growth:focus-visible,
+.lp-graph-node:focus-visible {
+  outline: 2px solid var(--lp-text);
+  outline-offset: 4px;
+}
+
+.lp-growth::after,
+.lp-index-growth::after {
+  content: attr(aria-label);
   position: absolute;
   bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  width: max-content;
+  max-width: min(18rem, 75vw);
   background: var(--lp-code-bg);
   color: var(--lp-text);
   border: 1px solid var(--lp-border);
   padding: 6px 10px;
   border-radius: var(--lp-radius-sm);
   font-size: var(--lp-font-xs);
-  white-space: nowrap;
+  line-height: 1.4;
+  white-space: normal;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.2s, visibility 0.2s;
@@ -604,19 +614,14 @@ html.lp-no-js .lp-nav .lp-nav-tools {
   margin-bottom: 4px;
 }
 
-.lp-growth--seedling::after {
-  content: "Seedling: Early idea, still developing";
+.lp-index-growth::after {
+  max-width: min(18rem, 100%);
 }
 
-.lp-growth--budding::after {
-  content: "Budding: Growing, but not yet complete";
-}
-
-.lp-growth--evergreen::after {
-  content: "Evergreen: Fully grown and refined";
-}
-
-.lp-growth:hover::after {
+.lp-growth:hover::after,
+.lp-growth:focus::after,
+.lp-index-growth:hover::after,
+.lp-index-link:focus-visible .lp-index-growth::after {
   opacity: 1;
   visibility: visible;
 }
@@ -1143,6 +1148,14 @@ html.lp-no-js .lp-nav .lp-nav-tools {
   height: 100%;
 }
 
+.lp-graph-help {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  color: var(--lp-text);
+  font-size: var(--lp-font-sm);
+  text-align: center;
+}
+
 /* Graph toggle button in nav */
 .lp-nav-actions {
   display: flex;
@@ -1304,6 +1317,7 @@ html.lp-no-js .lp-nav .lp-nav-tools {
 }
 
 .lp-index-link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
