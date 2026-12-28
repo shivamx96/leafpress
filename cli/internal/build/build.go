@@ -959,18 +959,20 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 	}
 	b.logTiming("parse", time.Since(t0))
 
-	// Get the old page if it existed
+	// Match the scanner's filepath.WalkDir order. Each directory is visited
+	// before its next sibling, so compare path components, not whole paths.
+	// Keep the cached slice untouched until the new routes pass validation.
 	oldPage := b.pagesByPath[relPath]
-	candidatePages := make([]*content.Page, 0, len(b.pages)+1)
-	for _, page := range b.pages {
-		if page.SourcePath == relPath {
-			candidatePages = append(candidatePages, changedPage)
-		} else {
-			candidatePages = append(candidatePages, page)
-		}
-	}
-	if oldPage == nil {
-		candidatePages = append(candidatePages, changedPage)
+	parts := strings.Split(relPath, string(filepath.Separator))
+	i, found := slices.BinarySearchFunc(b.pages, parts, func(page *content.Page, target []string) int {
+		return slices.Compare(strings.Split(page.SourcePath, string(filepath.Separator)), target)
+	})
+	candidatePages := make([]*content.Page, len(b.pages), len(b.pages)+1)
+	copy(candidatePages, b.pages)
+	if found {
+		candidatePages[i] = changedPage
+	} else {
+		candidatePages = slices.Insert(candidatePages, i, changedPage)
 	}
 	if err := sitegen.ValidateEverythingRoutes(candidatePages, b.cfg.Navigation); err != nil {
 		return nil, err
@@ -991,17 +993,8 @@ func (b *Builder) rebuildMarkdownFile(relPath string, changeType ChangeType) (*I
 			_ = os.Remove(oldOutput)
 			_ = os.Remove(filepath.Dir(oldOutput))
 		}
-		// Replace old page with new one in the slice
-		for i, p := range b.pages {
-			if p.SourcePath == relPath {
-				b.pages[i] = changedPage
-				break
-			}
-		}
-	} else {
-		// Add new page to the slice
-		b.pages = append(b.pages, changedPage)
 	}
+	b.pages = candidatePages
 	b.pagesByPath[relPath] = changedPage
 	b.pagesBySlug[changedPage.Slug] = changedPage
 	b.pagesBySection = buildSectionIndex(b.pages)
