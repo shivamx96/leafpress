@@ -32,7 +32,7 @@ Everything you need to build a digital garden, nothing you don't.
 
 **Full-Text Search** — Fast client-side search. Works offline, no external services.
 
-**Graph View** — Visualize connections between your notes. Interactive, zoomable.
+**Graph View** — Hover over a node to highlight its connections. Click once to keep them highlighted and again to open the note. Click the background to clear the selection.
 
 Press Ctrl+K or ⌘K to open search. In search and graph view, Tab and
 Shift+Tab cycle through the dialog controls. Escape closes the dialog

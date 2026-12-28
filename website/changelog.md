@@ -6,6 +6,7 @@ toc: false
 
 ## Unreleased
 
+- Highlighted graph connections now follow the accent color in every theme, including when you switch between light and dark mode.
 - Adding or restoring a note in preview now keeps navigation, backlinks, graph data and tied search results in the same order as a clean build.
 - Live preview now refreshes automatic navigation on the tag index and every tag page when you rename a section or add, rename or remove a top-level note.
 

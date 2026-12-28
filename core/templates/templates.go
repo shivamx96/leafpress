@@ -930,18 +930,12 @@ const baseTemplate = `<!DOCTYPE html>
       }
     }
 
-    function updateGraphTheme(theme) {
+    function updateGraphTheme() {
       var graphBody = document.getElementById('lp-graph-panel-body');
       if (!graphBody || !graphBody.querySelector('svg')) return;
 
-      var linkColor = theme === 'dark' ? '#444444' : '#d0d0d0';
       var textColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-text').trim();
       var accentColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-accent').trim();
-      graphBody.querySelectorAll('.lp-graph-link').forEach(function(link) {
-        if (!link.style.opacity || link.style.opacity === '0.5') {
-          link.setAttribute('stroke', linkColor);
-        }
-      });
       graphBody.querySelectorAll('.lp-graph-label').forEach(function(label) {
         label.style.fill = textColor;
       });
@@ -956,7 +950,7 @@ const baseTemplate = `<!DOCTYPE html>
       document.documentElement.setAttribute('data-theme-preference', preference);
       document.documentElement.setAttribute('data-theme', theme);
       updateThemeToggle();
-      updateGraphTheme(theme);
+      updateGraphTheme();
       // Diagrams and other theme-aware widgets re-render on this event.
       document.dispatchEvent(new CustomEvent('lp:themechange', { detail: { theme: theme } }));
     }
@@ -1551,7 +1545,7 @@ const baseTemplate = `<!DOCTYPE html>
             var source = nodeMap.get(edge.source);
             var target = nodeMap.get(edge.target);
             if (source && target) {
-              links.push({ source: source, target: target, sourceId: edge.source, targetId: edge.target });
+              links.push({ source: source, target: target });
             }
           });
 
@@ -1624,16 +1618,11 @@ const baseTemplate = `<!DOCTYPE html>
           var labelGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
           svg.appendChild(labelGroup);
 
-          var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-          var linkColor = isDark ? '#444444' : '#d0d0d0';
           var accentColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-accent').trim();
 
           links.forEach(function(link) {
             var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
             line.setAttribute('class', 'lp-graph-link');
-            line.setAttribute('stroke', linkColor);
-            line.setAttribute('stroke-width', '1.5');
-            line.setAttribute('stroke-opacity', '0.5');
             linkGroup.appendChild(line);
             link.element = line;
           });
@@ -1670,7 +1659,7 @@ const baseTemplate = `<!DOCTYPE html>
 
             circle.addEventListener('mouseleave', function() {
               if (!selectedNode) {
-                clearHighlight();
+                highlightConnections(null);
               }
             });
 
@@ -1737,53 +1726,26 @@ const baseTemplate = `<!DOCTYPE html>
           svg.addEventListener('click', function(e) {
             if (e.target === svg) {
               selectedNode = null;
-              clearHighlight();
+              highlightConnections(null);
             }
           });
 
           function highlightConnections(selected) {
-            var currentAccentColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-accent').trim();
-            nodes.forEach(function(n) {
-              n.element.style.opacity = '0.15';
-              if (n.label) n.label.style.opacity = '0';
+            nodes.forEach(function(node) {
+              var primary = selected ? node === selected : node.id === currentSlug;
+              var neighbor = selected && selected.neighborIds.has(node.id);
+              node.element.style.opacity = !selected || primary || neighbor ? '1' : '0.15';
+              node.element.setAttribute('r', primary ? '8' : neighbor ? '7' : '6');
+              node.label.style.opacity = primary ? '1' : neighbor ? '0.9' : '0';
             });
-            links.forEach(function(l) {
-              l.element.style.opacity = '0.05';
-            });
-
-            selected.element.style.opacity = '1';
-            selected.element.setAttribute('r', '8');
-            if (selected.label) selected.label.style.opacity = '1';
-
+            linkGroup.classList.toggle('lp-graph-links--dimmed', !!selected);
             links.forEach(function(link) {
-              if (link.sourceId === selected.id || link.targetId === selected.id) {
-                link.element.style.opacity = '0.8';
-                link.element.setAttribute('stroke', currentAccentColor);
-                link.element.setAttribute('stroke-width', '2.5');
-
-                var connected = nodeMap.get(link.sourceId === selected.id ? link.targetId : link.sourceId);
-                if (connected) {
-                  connected.element.style.opacity = '1';
-                  connected.element.setAttribute('r', '7');
-                  if (connected.label) connected.label.style.opacity = '0.9';
-                }
-              }
+              link.element.classList.toggle('lp-graph-link--active',
+                link.source === selected || link.target === selected);
             });
           }
 
-          function clearHighlight() {
-            var currentLinkColor = document.documentElement.getAttribute('data-theme') === 'dark' ? '#444444' : '#d0d0d0';
-            nodes.forEach(function(n) {
-              n.element.style.opacity = '1';
-              n.element.setAttribute('r', n.id === currentSlug ? '8' : '6');
-              if (n.label) n.label.style.opacity = n.id === currentSlug ? '1' : '0';
-            });
-            links.forEach(function(l) {
-              l.element.style.opacity = '0.5';
-              l.element.setAttribute('stroke', currentLinkColor);
-              l.element.setAttribute('stroke-width', '1.5');
-            });
-          }
+          highlightConnections(null);
 
           // Pass 2: frame-budgeted physics with spatially indexed repulsion.
           // Link and tag attraction are linear in graph size; node repulsion
@@ -1961,13 +1923,6 @@ const baseTemplate = `<!DOCTYPE html>
               if (iteration < iterations && alpha >= 0.005) {
                 requestAnimationFrame(runFrame);
                 return;
-              }
-              if (currentSlug) {
-                var current = nodeMap.get(currentSlug);
-                if (current) {
-                  current.element.setAttribute('r', '8');
-                  if (current.label) current.label.style.opacity = '1';
-                }
               }
             }
 
